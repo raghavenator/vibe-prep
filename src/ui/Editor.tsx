@@ -1,4 +1,4 @@
-import { indentWithTab, isolateHistory, redo, undo } from '@codemirror/commands'
+import { indentWithTab, isolateHistory, lineComment, lineUncomment, redo, toggleComment, undo } from '@codemirror/commands'
 import { python } from '@codemirror/lang-python'
 import { HighlightStyle, StreamLanguage, indentUnit, syntaxHighlighting } from '@codemirror/language'
 import { csharp } from '@codemirror/legacy-modes/mode/clike'
@@ -39,7 +39,7 @@ const look = EditorView.theme({
 }, { dark: true })
 
 export interface EditorHandle { showErrors(list: CompileError[]): void }
-const KEYS = ['⇥', '(', ')', '[', ']', '{', '}', ':', ';', '=', '_', '"', '<', '>', '+', '-', '.', ',']
+const KEYS = ['⇥', '//', '(', ')', '[', ']', '{', '}', ':', ';', '=', '_', '"', '<', '>', '+', '-', '.', ',']
 
 export function Editor({ value, lang, onChange, onRun, onSubmit, ref }: { value: string; lang: Lang; onChange: (v: string) => void; onRun: () => void; onSubmit: () => void; ref?: Ref<EditorHandle> }) {
   const host = useRef<HTMLDivElement>(null)
@@ -60,6 +60,9 @@ export function Editor({ value, lang, onChange, onRun, onSubmit, ref }: { value:
         extensions: [
           Prec.highest(keymap.of([
             { key: 'Mod-Enter', run: () => (calls.current.onRun(), true) },
+            // Visual Studio's chords. Ctrl+/ (toggle) comes with basicSetup.
+            { key: 'Mod-k Mod-c', run: lineComment, preventDefault: true },
+            { key: 'Mod-k Mod-u', run: lineUncomment, preventDefault: true },
             { key: 'Mod-Shift-Enter', run: () => (calls.current.onSubmit(), true) },
           ])),
           basicSetup, keymap.of([indentWithTab]), indentUnit.of('    '), look, Prec.high(syntaxHighlighting(colours)),
@@ -122,6 +125,7 @@ export function Editor({ value, lang, onChange, onRun, onSubmit, ref }: { value:
   const key = (k: string) => {
     const v = view.current!
     if (k === '⇥') indentWithTab.run!(v)
+    else if (k === '//') toggleComment(v)
     else v.dispatch(v.state.replaceSelection(k), { userEvent: 'input.type' })
     v.focus()
   }
@@ -129,13 +133,13 @@ export function Editor({ value, lang, onChange, onRun, onSubmit, ref }: { value:
   return (
     <div className="editor">
       <div className="cm" ref={host} />
-      <div className="keys" role="toolbar" aria-label="Symbols">{KEYS.map((k) => <button key={k} aria-label={k === '⇥' ? 'Indent' : k} onPointerDown={(e) => e.preventDefault()} onClick={() => key(k)}>{k}</button>)}</div>
+      <div className="keys" role="toolbar" aria-label="Symbols">{KEYS.map((k) => <button key={k} aria-label={k === '⇥' ? 'Indent' : k === '//' ? 'Comment or uncomment' : k} onPointerDown={(e) => e.preventDefault()} onClick={() => key(k)}>{k === '//' && lang === 'python' ? '#' : k}</button>)}</div>
       <div className={`voice ${speech.listening ? 'live' : ''}`}>
         <button className={`mic ${speech.listening ? 'live' : ''}`} aria-pressed={speech.listening} onClick={() => { if (canListen) speech.toggle(); else setVoice(true) }}><Icon name="mic" size={22} /><span>{speech.listening ? 'Listening' : 'Talk code'}</span></button>
         <p aria-live="polite" className={speech.listening || heard || speech.error || !canListen ? '' : 'idle'}>{speech.error ? <span className="warn">{speech.error}</span> : speech.interim ? <em>{speech.interim}</em> : heard ? <>Heard: “{heard}”</> : speech.listening ? 'Try “for i in range length of nums, new line”' : canListen ? 'Say it, and it lands indented.' : 'This browser can\'t listen. Use the text box with your keyboard\'s mic.'}</p>
         <button className="ghost" aria-label="Undo last phrase" onClick={() => undo(view.current!)}><Icon name="undo" /></button>
         <button className="ghost" aria-label="Write a phrase instead" aria-expanded={voice} onClick={() => setVoice(!voice)}><Icon name="chat" /></button>
-        <button className="ghost" aria-label="What can I say?" onClick={() => setHelp(true)}><Icon name="help" /></button>
+        <button className="ghost" aria-label="Voice and shortcuts help" onClick={() => setHelp(true)}><Icon name="help" /></button>
       </div>
       {voice && (
         <form className="phrase" onSubmit={(e) => { e.preventDefault(); if (typed.trim()) speak(typed); setTyped('') }}>
@@ -148,6 +152,12 @@ export function Editor({ value, lang, onChange, onRun, onSubmit, ref }: { value:
   )
 }
 
+const SHORTCUTS = [
+  ['Ctrl+K, Ctrl+C', 'Comment the selected lines'], ['Ctrl+K, Ctrl+U', 'Uncomment them'], ['Ctrl+/', 'Comment or uncomment'],
+  ['Tab / Shift+Tab', 'Indent or outdent'], ['Alt+Up / Down', 'Move the line'], ['Shift+Alt+Down', 'Copy the line down'], ['Ctrl+Shift+K', 'Delete the line'],
+  ['Ctrl+D', 'Select the next match'], ['Ctrl+F', 'Find and replace'], ['Ctrl+Enter', 'Run'], ['Ctrl+Shift+Enter', 'Submit'],
+]
+
 function VoiceHelp({ lang, onClose }: { lang: Lang; onClose: () => void }) {
   const py = lang === 'python'
   const show = (say: string) => { const d = dictate({ text: 'nums target seen best price low stack node queue left right need\n', pos: 65 }, say, lang); return d.text.slice(65).trimEnd() }
@@ -157,13 +167,15 @@ function VoiceHelp({ lang, onClose }: { lang: Lang; onClose: () => void }) {
     ['Calls', [py ? 'stack dot append node' : 'stack dot push node', py ? 'define helper with node and depth new line' : 'call helper with node and left', 'node equals quote hello quote']],
   ]
   return (
-    <Sheet title="What you can say" onClose={onClose}>
+    <Sheet title="Voice and shortcuts" onClose={onClose}>
       <p>Talk in normal phrases and pause whenever you like. “New line” finishes the line for you: it closes brackets{py ? ', adds the colon and indents' : ', adds the semicolon or opens the braces, and indents'}. Names already in your code are recognised.</p>
       {rows.map(([title, list]) => <section key={title}><h3>{title}</h3>{list.map((s) => <div className="say" key={s}><span>{s}</span><pre>{show(s)}</pre></div>)}</section>)}
       <section><h3>Moving around</h3>
         <p><b>end block</b> steps out one level. <b>else</b> lines up with its if. <b>go to line 5</b>, <b>end of line</b>, <b>delete line</b>, <b>delete word</b>, <b>close</b> (nearest bracket).</p>
         <p><b>undo</b> or <b>scratch that</b> takes back the last phrase. <b>run code</b>, <b>submit</b> and <b>stop listening</b> work too.</p>
         <p><b>camel case</b> / <b>snake case</b> before a new name picks its style.</p></section>
+      <section><h3>Keyboard shortcuts</h3>
+        <dl className="shortcuts">{SHORTCUTS.map(([keys, what]) => <div key={keys}><dt>{keys}</dt><dd>{what}</dd></div>)}</dl></section>
       <p className="soft">Your browser does the listening. Chrome and Safari may send the audio to Google or Apple to turn it into words. Turning words into code happens on your device.</p>
     </Sheet>
   )
