@@ -36,6 +36,7 @@ button:disabled { opacity: .5; cursor: default; }
 .link { color: var(--lamp); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; display: inline-flex; align-items: center; gap: 5px; min-height: 32px; }
 input, textarea { font: inherit; color: var(--ink); background: #1a1219; border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; width: 100%; min-height: 44px; }
 input[type=date] { width: auto; }
+select { font: inherit; font-weight: 700; color: var(--ink); background: #1a1219; border: 0; border-radius: 12px; min-height: 44px; padding: 4px 10px; }
 input[type=range] { padding: 0; border: 0; background: none; accent-color: var(--lamp); }
 ::placeholder { color: #a08c98; }
 textarea { resize: vertical; display: block; }
@@ -134,7 +135,7 @@ details li { margin-bottom: 8px; }
 .results h3 { padding-right: 48px; }
 .shut { position: absolute; right: 6px; top: 4px; }
 .won { display: grid; gap: 8px; justify-items: start; }
-.won h3 { font-size: 24px; color: var(--lamp); }
+.won h3 { font-size: 24px; color: #7fd67a; }
 .errors { padding: 0; list-style: none; display: grid; gap: 6px; font: 14px/1.5 var(--code); }
 .case { background: #1a1219; border-radius: 12px; padding: 10px 14px; display: grid; gap: 4px; }
 .case p { display: grid; grid-template-columns: 76px 1fr; max-width: none; }
