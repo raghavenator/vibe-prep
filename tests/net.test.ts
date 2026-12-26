@@ -25,7 +25,7 @@ describe('.NET cards', () => {
 })
 
 import { gaps, heard, nextLevel, saveRun } from '../src/lib/learn'
-import { markAway, merge, reportFor, type State } from '../src/lib/store'
+import { setTable, markAway, merge, reportFor, type State } from '../src/lib/store'
 import { existsSync } from 'node:fs'
 import { clipName, sayable, sentences } from '../src/lib/say'
 
@@ -84,5 +84,22 @@ describe('done elsewhere', () => {
     markAway(s, keys, false, at)
     expect(s.done).toEqual({ [`${d}|q|0`]: 5 }); expect(s.away).toEqual({})
     expect(s.solves['two-sum']).toEqual([{ at: at - 1, lang: 'python' }])
+  })
+})
+
+describe('starting a solved problem fresh', () => {
+  const k = 'two-sum|python', old = { text: 'solved it', at: 1000 }
+  const s0 = () => { const s = blank(); s.code[k] = { ...old }; s.solves['two-sum'] = [{ at: 2000, lang: 'python' }]; return s }
+  it('puts solved code aside and brings it back when switched off', () => {
+    const s = s0(); setTable(s, 'two-sum', 'python')
+    expect(s.code[k]).toBeUndefined(); expect(s.past![k]).toEqual(old)
+    setTable(s, 'two-sum', 'python'); expect(s.past![k]).toEqual(old)
+    s.settings.fresh = false; setTable(s, 'two-sum', 'python')
+    expect(s.code[k]).toEqual(old); expect(s.past![k]).toBeUndefined()
+  })
+  it('leaves unsolved and newer work alone', () => {
+    const s = s0(); s.code[k].at = 2000 + 7e5; setTable(s, 'two-sum', 'python'); expect(s.code[k].text).toBe('solved it')
+    const t = s0(); t.solves = {}; setTable(t, 'two-sum', 'python'); expect(t.code[k]).toEqual(old)
+    const u = s0(); u.solves['two-sum'][0].away = true; setTable(u, 'two-sum', 'python'); expect(u.code[k]).toEqual(old)
   })
 })

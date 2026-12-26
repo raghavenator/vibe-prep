@@ -81,3 +81,15 @@ export function Tiles({ value, text, chain, grid }: { value: unknown; text: stri
     return <span className={`tiles rows ${grid ? 'grid' : ''}`} role="img" aria-label={text}>{(value as unknown[][]).map((r, i) => <span key={i}>{r.map((v, j) => <i key={j}>{word(v)}</i>)}</span>)}</span>
   return <code>{text}</code>
 }
+
+/** A letterbox at dusk with today's post sticking out. */
+export function Mailbox() {
+  return (
+    <svg className="mailbox" viewBox="0 0 104 96" width="104" aria-hidden="true">
+      <path d="M46 58h11v38H46z" fill="#4a2f2b" /><path d="M0 96c20-9 84-9 104 0z" fill="#2c1d33" />
+      <g className="letter"><path d="M12 24h34v26H12z" fill="#f3dfc6" /><path d="M12 24l17 14 17-14" fill="none" stroke="#b99a80" strokeWidth="2.500" strokeLinejoin="round" /><circle cx="29" cy="39" r="4" fill="#c2595e" /></g>
+      <path d="M24 62V42a17 17 0 0 1 17-17h33a17 17 0 0 1 17 17v20z" fill="#b4574f" /><path d="M24 62V42a17 17 0 0 1 34 0v20z" fill="#8a3f45" /><path d="M30 57V43a11 11 0 0 1 22 0v14z" fill="#3a1f2b" />
+      <g className="flag"><path d="M74 44V16h15v11H78v17z" fill="#ffc47a" /></g><circle cx="76" cy="44" r="3.500" fill="#4a2f2b" />
+    </svg>
+  )
+}

@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { bySlug, problems } from '../data/problems'
 import { dayKey, isEmptySet, parseMuse, type SetProblem } from '../lib/muse'
-import { backup, dueIn, getState, parseDay, restore, rotation, saveSet, showDay, streak, today, useStore, type Rating } from '../lib/store'
+import { backup, dueIn, getState, parseDay, restore, rotation, saveSet, showDay, streak, today, update, useStore, type Rating } from '../lib/store'
 import { Village, WINDOWS } from '../ui/Village'
 import { Icon, DoneElsewhere, Rich } from '../ui/bits'
+import { Mailbox } from '../ui/Nook'
 import { RATINGS } from './daily'
 
 export const problemLink = (p: SetProblem) => `#/p/${p.slug}${bySlug.has(p.slug) ? '' : `/${encodeURIComponent(p.title)}`}`
@@ -45,7 +46,7 @@ export function Today() {
         {set?.review && <section><h2>Code review</h2><Task away={[`${day}|review`]} href={`#/review/${day}`} done={!!s.done[`${day}|review`]} title={set.review.title} sub={s.away?.[`${day}|review`] ? 'Done in Muse' : `${s.reviews[day]?.comments.length ?? 0}${set.review.expected ? ` of ${set.review.expected}` : ''} issues noted`} /></section>}
         {!!set?.questions.length && <section><h2>.NET questions</h2><Task away={set.questions.map((_, i) => `${day}|q|${i}`)} href={`#/questions/${day}`} done={answered === set.questions.length} title={`${set.questions.length} questions`} sub={set.questions.every((_, i) => s.away?.[`${day}|q|${i}`]) ? 'Done in Muse' : answered ? `${answered} answered` : 'Say your answers out loud'} /></section>}
         <section><h2>Race yourself</h2><Task href="#/net/g/quiz/all" done={Object.keys(s.done).some((k) => k.startsWith(`${day}|net|`))} title="Ten .NET questions" sub={s.best['quiz:all'] ? `Beat ${s.best['quiz:all'].score.toLocaleString()}` : 'From your list of 99'} /></section>
-        {set && <button className="link" onClick={pasteFromClipboard}>Replace or add another message</button>}
+        {set && <button className="post" onClick={pasteFromClipboard}><Mailbox /><span><b>Another message from Muse?</b><small>Swap today's set, or add one for another day.</small></span><span className="btn"><Icon name="paste" /> Paste it in</span></button>}
       </main>
     </>
   )
@@ -93,6 +94,7 @@ export function Library() {
     <main className="page">
       <header><h1>Problems</h1><p>{solved} of {problems.length} solved. Solved ones come back after 2, 5, 12 and 30 days.</p></header>
       <div className="row"><input id="find" type="search" placeholder="Search by name or topic" aria-label="Search problems" value={find} onChange={(e) => setFind(e.target.value)} /><button className="btn" onClick={lucky}>Pick one for me</button></div>
+      <label className="switch"><input id="fresh" type="checkbox" role="switch" checked={s.settings.fresh !== false} onChange={(e) => update((x) => { x.settings.fresh = e.target.checked })} /> Hide my old code on problems I've solved</label>
       {topics.map((topic) => { const list = problems.filter((p) => p.topic === topic && (hit(p.title) || hit(topic))); return list.length > 0 && (
         <section key={topic}><h2>{topic}</h2>{list.map((p) => { const d = dueIn(s, p.slug); return <Task key={p.slug} href={`#/p/${p.slug}`} done={d !== null && d > 0} title={p.title} sub={[p.difficulty, d === null ? '' : d <= 0 ? 'due for another go' : `back in ${d} day${d === 1 ? '' : 's'}`].filter(Boolean).join(' · ')} /> })}</section>) })}
     </main>

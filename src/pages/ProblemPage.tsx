@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { bySlug, solutionFor, starter, testsFor } from '../data/problems'
 import type { Problem } from '../data/types'
 import { matches } from '../lib/compare'
 import { engines, isPython, LANGS, type Lang, type RunResult } from '../lib/runner'
-import { recordSolve, today, update, useStore } from '../lib/store'
+import { recordSolve, setTable, today, update, useStore } from '../lib/store'
 import { Editor, type EditorHandle } from '../ui/Editor'
 import { DoneElsewhere, Icon, Rich } from '../ui/bits'
 import { Cat, Hints, Lights, Porch, Tiles } from '../ui/Nook'
@@ -49,6 +49,10 @@ export function ProblemPage({ slug, title }: { slug: string; title?: string }) {
   const blank = p ? starter(p, lang) : isPython(lang) ? '# Scratch pad: print shows up below\n' : '// Scratch pad: Console.WriteLine() shows up below\n'
   const code = s.code[key]?.text ?? blank
   const engine = useEngine(lang)
+  // The editor waits for this, so old code never flashes up and undo can't bring it back.
+  const [ready, setReady] = useState('')
+  useLayoutEffect(() => { update((x) => setTable(x, slug, lang)); setReady(key) }, [key])
+  const past = s.settings.fresh === false ? undefined : s.past?.[key]
   const [tab, setTab] = useState<Tab>('problem')
   const [busy, setBusy] = useState(false)
   const [report, setReport] = useState<Report | null>(null)
@@ -126,7 +130,8 @@ export function ProblemPage({ slug, title }: { slug: string; title?: string }) {
         {p && <Lights total={tests.length} verdicts={report ? verdictsOf(report) : []} />}
         {engine.state === 'loading' && <p className="status">Getting {LANGS[lang]} ready{engine.pct ? `: ${engine.pct}%` : ''}. The first time takes longest; you can start writing.</p>}
         {engine.state === 'failed' && <p className="status warn">{LANGS[lang]} couldn't load. <button className="link" onClick={() => void engines[lang].start().catch(() => {})}>Try again</button></p>}
-        <Editor ref={editor} value={code} lang={lang} onChange={(v) => { if (v !== code) update((x) => { x.code[key] = { text: v, at: Date.now() } }) }} onRun={() => latest.current('run')} onSubmit={() => latest.current('submit')} />
+        {past && !won && <OldCode key={`old|${key}`} text={past.text} onUse={() => { if (code === blank || confirm('Replace what you have written with your old code?')) update((x) => { x.code[key] = past; delete x.past![key] }) }} />}
+        {ready === key && <Editor key={key} ref={editor} value={code} lang={lang} onChange={(v) => { if (v !== code) update((x) => { x.code[key] = { text: v, at: Date.now() } }) }} onRun={() => latest.current('run')} onSubmit={() => latest.current('submit')} />}
         {(busy || report) && <Results busy={busy} report={report} p={p} won={won} onClose={() => setReport(null)} />}
         <div className="bar desk">
           <select id="language" aria-label="Language" value={lang} onChange={(e) => { const l = e.target.value as Lang; update((x) => { x.settings.lang = l }) }}>{(Object.keys(LANGS) as Lang[]).map((l) => <option key={l} value={l}>{LANGS[l]}</option>)}</select>
@@ -167,6 +172,16 @@ function Picture({ p, own, setOwn, ownArgs }: { p: Problem; own: string[] | null
         {how ? <><p>{p.idea}</p><Player frames={scene.approach} /></> : <div className="veil"><p>This plays the solution step by step. Have a go first if you can.</p><button className="btn" onClick={() => setHow(true)}>Show me how it works</button></div>}
       </>}
     </>
+  )
+}
+
+function OldCode({ text, onUse }: { text: string; onUse: () => void }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="oldcode">
+      <div className="row"><span>You've solved this before. Your old code is put away.</span><button className="link" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Hide it' : 'Show it'}</button></div>
+      {open && <><pre className="code" tabIndex={0}>{text}</pre><button className="btn" onClick={() => { onUse(); setOpen(false) }}>Put it back in the editor</button></>}
+    </div>
   )
 }
 

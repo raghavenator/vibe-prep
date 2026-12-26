@@ -16,6 +16,8 @@ export interface State {
   away?: Record<string, number>
   solves: Record<string, { at: number; lang: Lang; minutes?: number; away?: boolean }[]>
   code: Record<string, { text: string; at: number }>
+  /** Code from the last solve, put aside so the problem starts fresh. Same keys as `code`. */
+  past?: Record<string, { text: string; at: number }>
   reviews: Record<string, { comments: Comment[]; at: number }>
   answers: Record<string, Answer>
   feedback: Record<string, { text: string; at: number }>
@@ -23,7 +25,7 @@ export interface State {
   learn: Record<string, { lv: number; at: number }>
   /** Best run of each game, with its score as it went along, so you can race it. */
   best: Record<string, Best>
-  settings: { lang: Lang; voice?: string; device?: boolean; rate?: number }
+  settings: { lang: Lang; voice?: string; device?: boolean; rate?: number; /** Off: keep showing old code on solved problems. */ fresh?: boolean }
 }
 export interface Best { score: number; at: number; trail: number[]; runs: { at: number; score: number }[] }
 const KEY = 'vibe-prep'
@@ -105,6 +107,17 @@ export function recordSolve(slug: string, lang: Lang, minutes?: number) {
     s.done[`${today()}|p|${slug}`] ??= Date.now()
   })
 }
+/** Opening a problem: puts solved code aside, or brings it back if that is switched off. Newer unsolved work is never moved. */
+export function setTable(s: State, slug: string, lang: Lang) {
+  const key = `${slug}|${lang}`, code = s.code[key], past = (s.past ??= {})
+  if (s.settings.fresh === false) {
+    if (!code && past[key]) { s.code[key] = past[key]; delete past[key] }
+    return
+  }
+  // A few minutes' grace: tidying up right after solving is still the solved code.
+  const solved = Math.max(0, ...(s.solves[slug] ?? []).filter((x) => x.lang === lang && !x.away).map((x) => x.at))
+  if (code && solved && code.at <= solved + 6e5) { past[key] = code; delete s.code[key] }
+}
 export function saveSet(set: MuseSet, raw: string) {
   update((s) => { s.sets[set.date] = { ...set, raw, at: Date.now() } })
 }
@@ -129,7 +142,7 @@ export function merge(a: State, b: State): State {
   }
   const solves = { ...a.solves }
   for (const [k, list] of Object.entries(b.solves ?? {})) solves[k] = [...new Map([...(solves[k] ?? []), ...list].map((x) => [x.at, x])).values()].sort((x, y) => x.at - y.at)
-  return { ...a, done: { ...b.done, ...a.done }, away: { ...b.away, ...a.away }, solves, sets: newer(a.sets, b.sets), code: newer(a.code, b.code), reviews: newer(a.reviews, b.reviews), answers: newer(a.answers, b.answers), feedback: newer(a.feedback, b.feedback), learn: newer(a.learn, b.learn), best: mergeBest(a.best, b.best) }
+  return { ...a, done: { ...b.done, ...a.done }, away: { ...b.away, ...a.away }, solves, sets: newer(a.sets, b.sets), code: newer(a.code, b.code), past: newer(a.past ?? {}, b.past), reviews: newer(a.reviews, b.reviews), answers: newer(a.answers, b.answers), feedback: newer(a.feedback, b.feedback), learn: newer(a.learn, b.learn), best: mergeBest(a.best, b.best) }
 }
 export function restore(text: string) {
   const other = JSON.parse(text)
