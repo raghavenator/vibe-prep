@@ -43,6 +43,7 @@ export function Today() {
           {picks.map((p) => { const known = bySlug.get(p.slug); return <Task key={p.slug} href={problemLink(p)} done={!!s.done[`${day}|p|${p.slug}`]} title={p.title} sub={[p.fresh && 'New today', known ? `${known.difficulty}, ${known.topic.toLowerCase()}` : p.note ?? 'Scratch pad'].filter(Boolean).join(' · ')} /> })}</section>
         {set?.review && <section><h2>Code review</h2><Task href={`#/review/${day}`} done={!!s.done[`${day}|review`]} title={set.review.title} sub={`${s.reviews[day]?.comments.length ?? 0}${set.review.expected ? ` of ${set.review.expected}` : ''} issues noted`} /></section>}
         {!!set?.questions.length && <section><h2>.NET questions</h2><Task href={`#/questions/${day}`} done={answered === set.questions.length} title={`${set.questions.length} questions`} sub={answered ? `${answered} answered` : 'Say your answers out loud'} /></section>}
+        <section><h2>Race yourself</h2><Task href="#/net/g/quiz/all" done={Object.keys(s.done).some((k) => k.startsWith(`${day}|net|`))} title="Ten .NET questions" sub={s.best['quiz:all'] ? `Beat ${s.best['quiz:all'].score.toLocaleString()}` : 'From your list of 99'} /></section>
         {set && <button className="link" onClick={pasteFromClipboard}>Replace or add another message</button>}
       </main>
     </>
@@ -105,7 +106,7 @@ export function Bank() {
   const list = all.filter((x) => only === 'all' || x.a?.rating === only)
   return (
     <main className="page">
-      <header><h1>.NET questions</h1><p>Everything Muse has asked you. Try to answer before you open one.</p></header>
+      <header><a className="link" href="#/net"><Icon name="prev" size={18} /> .NET street</a><h1>Questions from Muse</h1><p>Everything Muse has asked you. Try to answer before you open one.</p></header>
       {all.length > 0 && <div className="seg" role="radiogroup" aria-label="Show">{([['all', 'All'], ...RATINGS] as [Rating | 'all', string][]).map(([k, label]) => <button key={k} role="radio" aria-checked={only === k} onClick={() => setOnly(k)}>{label}</button>)}</div>}
       {!list.length && <p className="soft">{all.length ? 'None marked that way yet.' : 'Questions collect here once you bring in a message from Muse.'}</p>}
       {list.map((x) => <section className="flip" key={x.key}><button aria-expanded={open === x.key} onClick={() => setOpen(open === x.key ? null : x.key)}><Rich text={x.q} /></button>

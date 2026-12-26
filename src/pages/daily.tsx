@@ -56,9 +56,11 @@ export function ReviewPage({ day }: { day: string }) {
     <div key={c.id} className={`comment ${c.kind}`}><b>{KINDS.find(([k]) => k === c.kind)![1]}</b><p>{c.text}</p>
       <div className="row"><button className="link" onClick={() => { setOpen(c.line); setEditing(c.id); setKind(c.kind); setText(c.text) }}>Edit</button><button className="link" onClick={() => put((l) => l.filter((x) => x.id !== c.id))}>Delete</button></div></div>
   )
+  // "Add points at checkout — a customer spends…" is one sentence in Muse's message, so show it as one.
+  const [lead = '', ...rest] = r.brief.split('\n'), joined = /^[a-z]/.test(lead)
   return (
     <main className="page wide">
-      <header><p className="soft">Code review, {showDay(day)}</p><h1>{r.title}</h1>{r.brief && <p>{r.brief}</p>}{r.outro && <p className="soft">{r.outro}</p>}</header>
+      <header><p className="soft">Code review, {showDay(day)}</p><h1 className={joined ? 'sentence' : ''}>{joined ? `${r.title}: ${lead}` : r.title}</h1>{(joined ? rest.length > 0 : r.brief) && <p>{joined ? rest.join('\n') : r.brief}</p>}{r.outro && <p className="soft">{r.outro}</p>}</header>
       <div className="tally">
         <p>{comments.length}{r.expected ? ` of ${r.expected}` : ''} {r.expected ? 'issues noted' : comments.length === 1 ? 'comment' : 'comments'}</p>
         {r.expected && <div className="pips">{Array.from({ length: Math.max(r.expected, comments.length) }, (_, i) => <i key={i} className={i < comments.length ? comments[i].kind : ''} />)}</div>}

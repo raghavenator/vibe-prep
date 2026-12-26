@@ -17,10 +17,15 @@ export interface State {
   reviews: Record<string, { comments: Comment[]; at: number }>
   answers: Record<string, Answer>
   feedback: Record<string, { text: string; at: number }>
-  settings: { lang: Lang }
+  /** .NET cards: how well each one is known (0 to 5), and when it last moved. */
+  learn: Record<string, { lv: number; at: number }>
+  /** Best run of each game, with its score as it went along, so you can race it. */
+  best: Record<string, Best>
+  settings: { lang: Lang; voice?: string; rate?: number }
 }
+export interface Best { score: number; at: number; trail: number[]; runs: { at: number; score: number }[] }
 const KEY = 'vibe-prep'
-const empty = (): State => ({ v: 1, sets: {}, done: {}, solves: {}, code: {}, reviews: {}, answers: {}, feedback: {}, settings: { lang: 'python' } })
+const empty = (): State => ({ v: 1, sets: {}, done: {}, solves: {}, code: {}, reviews: {}, answers: {}, feedback: {}, learn: {}, best: {}, settings: { lang: 'python' } })
 
 function read(): State {
   try { return { ...empty(), ...JSON.parse(localStorage.getItem(KEY) ?? '{}') } } catch { return empty() }
@@ -85,6 +90,15 @@ export function saveSet(set: MuseSet, raw: string) {
 
 // ---- backup ----
 export const backup = () => JSON.stringify(state)
+function mergeBest(a: State['best'], b: State['best'] = {}) {
+  const out = { ...a }
+  for (const [k, v] of Object.entries(b)) {
+    const mine = out[k]
+    const runs = [...new Map([...(mine?.runs ?? []), ...v.runs].map((x) => [x.at, x])).values()].sort((x, y) => x.at - y.at).slice(-20)
+    out[k] = { ...(mine && mine.score >= v.score ? mine : v), runs }
+  }
+  return out
+}
 /** Combines two devices. Nothing is lost: finished work is added up, and for text the newer edit wins. */
 export function merge(a: State, b: State): State {
   const newer = <T extends { at: number }>(x: Record<string, T>, y: Record<string, T> = {}) => {
@@ -94,7 +108,7 @@ export function merge(a: State, b: State): State {
   }
   const solves = { ...a.solves }
   for (const [k, list] of Object.entries(b.solves ?? {})) solves[k] = [...new Map([...(solves[k] ?? []), ...list].map((x) => [x.at, x])).values()].sort((x, y) => x.at - y.at)
-  return { ...a, done: { ...b.done, ...a.done }, solves, sets: newer(a.sets, b.sets), code: newer(a.code, b.code), reviews: newer(a.reviews, b.reviews), answers: newer(a.answers, b.answers), feedback: newer(a.feedback, b.feedback) }
+  return { ...a, done: { ...b.done, ...a.done }, solves, sets: newer(a.sets, b.sets), code: newer(a.code, b.code), reviews: newer(a.reviews, b.reviews), answers: newer(a.answers, b.answers), feedback: newer(a.feedback, b.feedback), learn: newer(a.learn, b.learn), best: mergeBest(a.best, b.best) }
 }
 export function restore(text: string) {
   const other = JSON.parse(text)

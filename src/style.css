@@ -280,3 +280,4 @@ section > .composer, section > .comment { position: static; margin: 0; width: 10
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
 .shortcuts { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 6px 20px; margin: 0; }
 .shortcuts div { display: grid; grid-template-columns: 150px 1fr; } .shortcuts dt { font: 600 14px/1.7 var(--code); } .shortcuts dd { margin: 0; color: var(--soft); }
+h1.sentence { font-size: clamp(22px, 3vw, 28px); line-height: 1.3; }
