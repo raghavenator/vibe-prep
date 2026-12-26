@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { bySlug, problems } from '../data/problems'
 import { dayKey, isEmptySet, parseMuse, type SetProblem } from '../lib/muse'
-import { backup, dueIn, getState, restore, rotation, saveSet, showDay, streak, today, useStore, type Rating } from '../lib/store'
+import { backup, dueIn, getState, parseDay, restore, rotation, saveSet, showDay, streak, today, useStore, type Rating } from '../lib/store'
 import { Village, WINDOWS } from '../ui/Village'
 import { Icon, Rich } from '../ui/bits'
 import { RATINGS } from './daily'
@@ -121,7 +121,10 @@ export function Progress() {
   const file = useRef<HTMLInputElement>(null)
   const counts = new Map<string, number>()
   Object.keys(s.done).forEach((k) => counts.set(k.slice(0, 10), (counts.get(k.slice(0, 10)) ?? 0) + 1))
-  const weeks = 16, start = new Date(); start.setDate(start.getDate() - ((start.getDay() + 6) % 7) - (weeks - 1) * 7)
+  // Starts on the first active day, with a few weeks ahead to fill. After 16 weeks it moves along.
+  const first = [...counts.keys()].filter((d) => d <= today()).sort()[0] ?? today()
+  const sofar = Math.floor(Math.round((+parseDay(today()) - +parseDay(first)) / 864e5) / 7) + 1, weeks = Math.min(16, Math.max(4, sofar + 1)), start = parseDay(first)
+  start.setDate(start.getDate() + Math.max(0, sofar - 16) * 7)
   const days = Array.from({ length: weeks * 7 }, (_, i) => { const d = new Date(start); d.setDate(d.getDate() + i); return dayKey(d) })
   const solves = Object.values(s.solves).flat()
   const past = Object.values(s.sets).sort((a, b) => (a.date < b.date ? 1 : -1))
@@ -130,8 +133,8 @@ export function Progress() {
   return (
     <main className="page">
       <header><h1>Progress</h1></header>
-      <dl className="figures"><div><dt>days in a row</dt><dd>{streak(s)}</dd></div><div><dt>problems solved</dt><dd>{Object.keys(s.solves).length}</dd></div><div><dt>solves, repeats included</dt><dd>{solves.length}</dd></div><div><dt>reviews done</dt><dd>{Object.keys(s.done).filter((k) => k.endsWith('|review')).length}</dd></div><div><dt>.NET answers</dt><dd>{Object.keys(s.done).filter((k) => k.includes('|q|')).length}</dd></div></dl>
-      <section><h2>Last {weeks} weeks</h2><div className="heat">{days.map((d) => { const n = counts.get(d) ?? 0; return <i key={d} title={`${showDay(d, { day: 'numeric', month: 'short' })}: ${n} finished`} className={d > today() ? 'later' : n > 5 ? 'l3' : n > 2 ? 'l2' : n ? 'l1' : ''} /> })}</div></section>
+      <dl className="figures"><div><dt>{streak(s) === 1 ? 'day' : 'days'} in a row</dt><dd>{streak(s)}</dd></div><div><dt>problems solved</dt><dd>{Object.keys(s.solves).length}</dd></div><div><dt>solves, repeats included</dt><dd>{solves.length}</dd></div><div><dt>reviews done</dt><dd>{Object.keys(s.done).filter((k) => k.endsWith('|review')).length}</dd></div><div><dt>.NET answers</dt><dd>{Object.keys(s.done).filter((k) => k.includes('|q|')).length}</dd></div></dl>
+      <section><h2>{sofar > 16 ? 'Last 16 weeks' : !counts.size ? 'Starting today' : first === today() ? 'Started today' : `Since ${showDay(first, { day: 'numeric', month: 'long' })}`}</h2><div className="heat">{days.map((d) => { const n = counts.get(d) ?? 0; return <i key={d} title={`${showDay(d, { day: 'numeric', month: 'short' })}: ${n} finished`} className={d > today() ? 'later' : n > 5 ? 'l3' : n > 2 ? 'l2' : n ? 'l1' : ''} /> })}</div></section>
       {past.length > 0 && <section><h2>Past sets</h2>{past.map((x) => <div className="past" key={x.date}><b>{showDay(x.date, { weekday: 'short', day: 'numeric', month: 'short' })}</b><span>{x.problems.map((p) => <a key={p.slug} href={problemLink(p)}>{p.title}</a>)}{x.review && <a href={`#/review/${x.date}`}>Code review</a>}{x.questions.length > 0 && <a href={`#/questions/${x.date}`}>.NET questions</a>}</span></div>)}</section>}
       <section><h2>Move between phone and computer</h2><p>Your work is saved in this browser only. To carry it over, save a backup here and open it on the other device. Both sides are combined, so nothing is lost.</p>
         <div className="row"><button className="btn" onClick={save}>Save a backup</button><button className="btn" onClick={() => file.current!.click()}>Open a backup</button><input ref={file} type="file" accept="application/json,.json" hidden onChange={(e) => { void load(e.target.files?.[0]); e.target.value = '' }} /></div>{msg && <p role="status">{msg}</p>}</section>
