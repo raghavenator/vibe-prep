@@ -53,6 +53,21 @@ describe('python lines', () => {
   it('finds names already in the file', () => {
     expect(one('python', 'target sum equals numbs at eye', 'targetSum = nums[i]')).toBe('targetSum = nums[i]')
   })
+  it.each([
+    'self dot inverttree root dot left', 'self dot invert tree of root dot left', 'self. Inverttree with root dot left',
+    'self dot in vert tree root dot left', 'self invert tree root dot left', 'self dot inverted tree of root dot left',
+  ])('calls the function it is in: %s', (spoken) => {
+    const [s] = begin('invert-binary-tree', 'python')
+    expect(say('python', [spoken], s).slice(s.length)).toBe('self.invertTree(root.left)')
+    // An older misspelling in the file must not win over the declaration.
+    const messy = s + 'self.inverttree(root)\n        '
+    expect(say('python', [spoken], messy).slice(messy.length)).toBe('self.invertTree(root.left)')
+  })
+  it('keeps the casing of functions in c#, and of helpers with several parameters', () => {
+    const [s, at] = begin('invert-binary-tree', 'csharp')
+    expect(say('csharp', ['root dot left equals inverttree root dot right new line'], s, at)).toContain('root.left = InvertTree(root.right);')
+    expect(one('python', 'max area equals dfs row and col plus one new line', 'def dfs(r, c):\n    row = col')).toBe('max_area = dfs(row, col + 1)\n')
+  })
   it('builds new names out of old ones', () => {
     expect(one('python', 'next node equals node dot next', 'node = head')).toBe('next_node = node.next')
     expect(one('python', 'left sum equals nums i', 'left = nums')).toBe('left_sum = nums[i]')

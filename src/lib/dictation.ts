@@ -145,9 +145,25 @@ class Writer {
     const text = (this.before + ' ' + this.after).replace(/"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|(?:#|\/\/).*/g, ' ')
     for (const [id] of text.matchAll(/[A-Za-z_]\w*/g)) {
       const k = squash(id)
-      if (!RESERVED.has(id) && (!map.has(k) || /^[a-z]/.test(id))) map.set(k, id)
+      const had = map.get(k)
+      if (!RESERVED.has(id) && (!had || (/^[A-Z]/.test(had) && /^[a-z]/.test(id)))) map.set(k, id)
     }
+    // The declaration has the true spelling, even if a misspelt copy sits elsewhere in the file.
+    for (const id of this.functions()) map.set(squash(id), id)
     return map
+  }
+  /** Functions declared in this file. */
+  functions(): string[] {
+    const text = this.before + this.after
+    return this.py
+      ? [...text.matchAll(/\bdef (?!__)(\w+)/g)].map((m) => m[1])
+      : [...text.matchAll(/^[ \t]*(?!return\b|new\b|await\b|throw\b|else\b)(?:[\w<>[\],?]+ )+(\w+)\([^;=\n]*\)[ \t]*(?=\n|=>|\{|$)/gm)].map((m) => m[1])
+  }
+  /** Opens a call. One parameter: closes after one value. More: stays open and "and" means a comma. */
+  openCall(callee: string) {
+    const list = new RegExp(`${this.py ? '\\bdef ' : '\\b'}${callee}\\(([^)]*)\\)${this.py ? '' : '\\s*(?:\\{|=>)'}`).exec(this.before + this.after)?.[1].split(',').filter((x) => x.trim() && x.trim() !== 'self')
+    if (list?.length === 1) this.open1('(', ')')
+    else this.openList('(')
   }
 
   put(s: string) {
@@ -302,9 +318,19 @@ class Writer {
 }
 
 function split(phrase: string): string[] {
-  return (phrase.toLowerCase().replace(/[’']/g, '').replace(/[.?!]+\s*$/, '').replace(/[.?!]\s+/g, ' ')
+  return (phrase.toLowerCase().replace(/[’']/g, '').replace(/\bself\.\s+/g, 'self.').replace(/[.?!]+\s*$/, '').replace(/[.?!]\s+/g, ' ')
     .match(/[a-z_][a-z0-9_]*|\d+(?:\.\d+)?|[=!<>+\-*]=|\/\/|\+\+|--|&&|\|\||->|=>|[^\s\w]/g) ?? [])
     .filter((w) => !FILLER.has(w))
+}
+
+function distance(a: string, b: string): number {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i)
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i]
+    for (let j = 1; j <= b.length; j++) next[j] = Math.min(next[j - 1] + 1, row[j] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))
+    row = next
+  }
+  return row[b.length]
 }
 
 function casing(words: string[], style: 'snake' | 'camel' | 'pascal'): string {
@@ -353,6 +379,28 @@ function run(out: Writer, w: string[], lang: Lang) {
   const isNewline = (i: number) => { const p = phraseAt(i); return p?.[0].k === 'cmd' && p[0].v === 'newline' }
   let i = 0
   let calling = false
+  /** Set when a function name was followed straight away by its argument. */
+  let callNow = ''
+  /** A declared function, even when the mic splits or bends its name: "in vert tree", "inverted tree". */
+  const heardFunction = (loose: boolean): string | null => {
+    let best: [string, number, number] | null = null
+    for (const f of out.functions()) {
+      const key = squash(f)
+      for (let n = 1; n <= Math.min(5, w.length - i); n++) {
+        const d = distance(w.slice(i, i + n).join(''), key)
+        if (d <= (loose ? Math.floor(key.length / 5) : 0) && (!best || d < best[1])) best = [f, d, n]
+      }
+    }
+    if (!best) return null
+    i += best[2]
+    return best[0]
+  }
+  const functionValue = (f: string) => {
+    out.value(f)
+    if (i >= w.length) return
+    if (w[i] === 'with' || w[i] === 'of' || w[i] === 'on') { i++; out.openCall(f) }
+    else if (/^[a-z_]/.test(w[i]) && (!phraseAt(i) || ['code', 'fn1', 'fnN'].includes(phraseAt(i)![0].k))) out.openCall(f)
+  }
 
   /** Reads a name. Prefers names already in the file, so "max length" finds maxLength. */
   const name = (stop: (j: number) => boolean = () => false, style?: 'snake' | 'camel' | 'pascal'): string => {
@@ -365,6 +413,13 @@ function run(out: Writer, w: string[], lang: Lang) {
     const alias = (x: string) => names.get(x) ?? (SOUNDS[x] && (names.has(SOUNDS[x]) || SOUNDS[x].length === 1) ? names.get(SOUNDS[x]) ?? SOUNDS[x] : undefined)
     const whole = names.get(words.join(''))
     if (whole) return whole
+    // "invert tree root" → invertTree(root …), unless it's a new name being set: "helper count equals"
+    const setting = isBlank(out.line) && phraseAt(i)?.[0].v === 'equals'
+    const functions = out.functions()
+    for (let n = words.length - 1; n > 0 && !setting; n--) {
+      const f = names.get(words.slice(0, n).join(''))
+      if (f && functions.includes(f)) { i -= words.length - n; callNow = f; return f }
+    }
     if (words.length === 1) return alias(words[0]) ?? casing(words, style ?? (py ? 'snake' : 'camel'))
     // "nums i" → nums[i]
     const last = alias(words.at(-1)!) ?? words.at(-1)!, list = names.get(words.slice(0, -1).join('')) ?? (words.length === 2 ? alias(words[0]) : undefined)
@@ -488,12 +543,19 @@ function run(out: Writer, w: string[], lang: Lang) {
     }
     if (word === 'call') { i++; calling = true; continue }
 
+    // "self invert tree" → self.invertTree
+    if (py && word === 'self' && i + 1 < w.length && /^[a-z]/.test(w[i + 1]) && !(phraseAt(i + 1) && !out.functions().some((f) => squash(f).startsWith(w[i + 1])))) { i++; out.value('self'); out.symbol('.'); calling = false; continue }
+    if (py ? out.line.endsWith('self.') : !out.line.endsWith('.')) {
+      const f = heardFunction(py)
+      if (f) { functionValue(f); if (calling && !/^(with|of|on|dot)$/.test(w[i] ?? '') && out.line.endsWith(f)) out.symbol('()'); calling = false; continue }
+    }
+
     // After a dot: a method or property
     if (out.line.endsWith('.') && /^[a-z]/.test(word)) {
       const M = MEMBERS[lang]
       let hit: { name: string; arity: string } | undefined
       for (let n = Math.min(4, w.length - i); n > 0 && !hit; n--) { hit = M.get(w.slice(i, i + n).join('')); if (hit) i += n }
-      if (!hit) { out.value(name(undefined, py ? 'snake' : 'pascal')); continue }
+      if (!hit) { out.value(name(undefined, py ? 'snake' : 'pascal')); if (callNow) { out.openCall(callNow); callNow = '' } continue }
       out.value(hit.name)
       if (hit.arity === 'p') continue
       const next = phraseAt(i)?.[0].v
@@ -507,14 +569,18 @@ function run(out: Writer, w: string[], lang: Lang) {
       continue
     }
 
-    if (word === 'with' || word === 'taking') { i++; calling = false; out.openList('('); continue }
+    if (word === 'with' || word === 'taking') {
+      i++; calling = false
+      const callee = /(\w+)$/.exec(out.line)?.[1] ?? ''
+      if (out.functions().includes(callee)) out.openCall(callee); else out.openList('(')
+      continue
+    }
     if (word === 'at' || word === 'sub' || word === 'of') {
       i++
       const callee = /(\w+)$/.exec(out.line)?.[1]
       const isFn = callee && word === 'of' && new RegExp(`(?:\\bdef |[\\w>\\]] )${callee}\\(`).test(out.before + out.after)
       if (isFn) {
-        const params = new RegExp(`\\bdef ${callee}\\(([^)]*)\\)`).exec(out.before + out.after)?.[1].split(',').filter((x) => x.trim() && x.trim() !== 'self')
-        if (params?.length === 1) out.open1('(', ')'); else out.openList('(')
+        out.openCall(callee)
       } else out.open1('[', ']')
       continue
     }
@@ -568,6 +634,7 @@ function run(out: Writer, w: string[], lang: Lang) {
       const pascal = !py && /\bnew$/.test(out.line)
       const s = name(undefined, pascal ? 'pascal' : undefined)
       if (s) out.value(s); else { out.value(word); i++ }
+      if (callNow) { out.openCall(callNow); callNow = ''; calling = false; continue }
       if (calling && !['with', 'of', 'dot', '('].includes(w[i]) && phraseAt(i)?.[0].v !== '(') out.symbol('()')
       if (w[i] !== 'dot') calling = false
       continue
