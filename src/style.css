@@ -333,3 +333,9 @@ h1.sentence { font-size: clamp(22px, 3vw, 28px); line-height: 1.3; }
 .post > span:not(.btn) { flex: 1; display: grid; padding-bottom: 14px; } .post b { font: 650 20px/1.25 var(--title); } .post small { color: #ead6dc; font-size: 16px; line-height: 1.4; } .post .btn { background: #ffffff24; flex: none; margin-bottom: 14px; }
 .mailbox { flex: none; align-self: flex-end; display: block; } .mailbox .flag { transform-origin: 76px 44px; transition: transform .3s; } .mailbox .letter { transition: transform .3s; } .post:hover .flag { transform: rotate(14deg); } .post:hover .letter { transform: translateX(5px); }
 @media (max-width: 560px) { .post { flex-wrap: wrap; padding: 14px 16px 0; } .post .mailbox { width: 84px; order: 3; margin-left: auto; } .post > span:not(.btn) { flex-basis: 100%; padding-bottom: 0; } }
+
+/* ---- New Year week ---- */
+.sign .newyear { font: 650 20px/1.3 var(--title); color: var(--lamp); margin-top: 6px; }
+.burst { animation: burst 7s ease-out infinite; } @keyframes burst { 0% { transform: scale(.05); opacity: 0; } 5% { opacity: 1; } 22% { transform: scale(1); opacity: .9; } 36%, 100% { transform: scale(1.12) translateY(5px); opacity: 0; } }
+.fairy { animation: fairy 2.8s ease-in-out infinite; } @keyframes fairy { 50% { opacity: .45; } }
+.balloons { transform-origin: 725px 272px; animation: bob 5s ease-in-out infinite; } @keyframes bob { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(3deg); } }

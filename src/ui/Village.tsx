@@ -1,4 +1,5 @@
-import { useMemo } from 'react'
+import { useMemo, type ReactNode } from 'react'
+import { Fireworks, newYear, Party } from './NewYear'
 
 /** x, ground y, width, wall height, roof height, floors, windows per floor, wall colour. Nearest the middle light up first. */
 const HOUSES: [number, number, number, number, number, number, number, string][] = [
@@ -14,24 +15,30 @@ const windows = HOUSES.flatMap(([x, y, w, h, , floors, per], house) =>
   }))
 export const WINDOWS = windows.length
 
+/** The land carries on past the village on wide screens, as its own mirror image. */
+const Land = ({ children }: { children: ReactNode }) => <>{children}<g transform="translate(1.5 0) scale(-1 1)">{children}</g><g transform="translate(2398.5 0) scale(-1 1)">{children}</g></>
+
 export function Village({ lit, smoke }: { lit: number; smoke: boolean }) {
   const month = new Date().getMonth()
+  const party = newYear()
   const winter = month === 11 || month < 2
-  const stars = useMemo(() => Array.from({ length: 60 }, (_, i) => [(i * 197.3) % 1200, (i * 83.7) % 190, 0.6 + ((i * 7) % 5) / 4]), [])
+  const stars = useMemo(() => Array.from({ length: 120 }, (_, i) => [((i * 197.3) % 2400) - 600, (i * 83.7) % 190, 0.6 + ((i * 7) % 5) / 4]), [])
   const count = lit === 0 ? 0 : ((lit - 1) % WINDOWS) + 1
   return (
-    <svg className="village" viewBox="0 0 1200 420" preserveAspectRatio="xMidYMax slice" role="img" aria-label={`A village at dusk with ${count} of ${WINDOWS} windows lit`}>
+    <svg className="village" viewBox="-600 0 2400 420" preserveAspectRatio="xMidYMax slice" role="img" aria-label={`A village at dusk with ${count} of ${WINDOWS} windows lit`}>
       <defs>
         <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#2a1e3a" /><stop offset=".62" stopColor="#6b4260" /><stop offset="1" stopColor="#c27a6c" /></linearGradient>
         <radialGradient id="glow"><stop offset="0" stopColor="#ffc47a" stopOpacity=".55" /><stop offset="1" stopColor="#ffc47a" stopOpacity="0" /></radialGradient>
       </defs>
-      <rect width="1200" height="420" fill="url(#sky)" />
+      <rect x="-600" width="2400" height="420" fill="url(#sky)" />
       {stars.map(([x, y, r], i) => <circle key={i} cx={x} cy={y} r={r} fill="#ffeede" opacity={0.75 - y / 320} />)}
       <path d="M846 49a34 34 0 1 1-41 41 30 30 0 0 0 41-41z" fill="#ffe6c4" />
-      <path d="M0 262C130 196 250 214 372 238S610 172 744 206s240 44 456-22v236H0z" fill="#5b3a5a" />
+      {party && <Fireworks />}
+      <Land><path d="M0 262C130 196 250 214 372 238S610 172 744 206s240 44 456-22v236H0z" fill="#5b3a5a" />
       <path d="M0 316c150-52 280-40 420-22s180-66 300-46 270 66 480 6v166H0z" fill="#432b46" />
-      {[[40, 306], [92, 300], [330, 290], [880, 292], [936, 298], [1130, 290], [1176, 284], [500, 282]].map(([x, y], i) => <path key={i} d={`M${x} ${y - 52}l17 34h-9l14 28h-44l14-28h-9z`} fill="#33213a" />)}
-      <path d="M0 372c220-26 420-20 620-14s380-18 580 4v58H0z" fill={winter ? '#8d7291' : '#352439'} />
+      {[[40, 306], [92, 300], [330, 290], [880, 292], [936, 298], [1130, 290], [1176, 284], [500, 282]].map(([x, y], i) => <path key={i} d={`M${x} ${y - 52}l17 34h-9l14 28h-44l14-28h-9z`} fill="#33213a" />)}</Land>
+      {[[-40, 352], [-84, 346], [-150, 356], [-206, 348], [-262, 356], [-330, 350], [-400, 358], [-480, 350], [1212, 354], [1262, 346], [1322, 356], [1380, 348], [1446, 356], [1510, 350], [1590, 356], [1670, 350]].map(([x, y]) => <path key={x} d={`M${x} ${y - 66}l21 42h-11l18 36h-56l18-36h-11z`} fill="#2c1d33" />)}
+      <Land><path d="M0 372c220-26 420-20 620-14s380-18 580 4v58H0z" fill={winter ? '#8d7291' : '#352439'} /></Land>
       {HOUSES.map(([x, y, w, h, r, , , c], i) => (
         <g key={i}>
           {i % 2 === 0 && <><rect x={x + w * 0.68} y={y - h - r * 0.92} width="13" height={r * 0.8} fill="#3a2638" />
@@ -45,7 +52,8 @@ export function Village({ lit, smoke }: { lit: number; smoke: boolean }) {
       {windows.map((p, i) => i < count
         ? <g key={i}><circle cx={p.x + 7} cy={p.y + 9} r="26" fill="url(#glow)" /><rect x={p.x} y={p.y} width="14" height="18" rx="2" fill="#ffcf8c" /><path d={`M${p.x + 7} ${p.y}v18M${p.x} ${p.y + 8}h14`} stroke="#a8653f" strokeWidth="1.5" /></g>
         : <rect key={i} x={p.x} y={p.y} width="14" height="18" rx="2" fill="#2b1b2e" />)}
-      <path d="M0 398c260-14 480 4 700-4s340-8 500 2v24H0z" fill={winter ? '#c9b2c6' : '#2a1c2e'} />
+      <Land><path d="M0 398c260-14 480 4 700-4s340-8 500 2v24H0z" fill={winter ? '#c9b2c6' : '#2a1c2e'} /></Land>
+      {party && <Party year={party.year} />}
     </svg>
   )
 }

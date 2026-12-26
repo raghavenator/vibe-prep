@@ -103,3 +103,12 @@ describe('starting a solved problem fresh', () => {
     const u = s0(); u.solves['two-sum'][0].away = true; setTable(u, 'two-sum', 'python'); expect(u.code[k]).toEqual(old)
   })
 })
+
+import { newYear } from '../src/ui/NewYear'
+it('dresses up for New Year week only, and counts down', () => {
+  expect(newYear(new Date(2026, 11, 25))).toBeNull()
+  expect(newYear(new Date(2026, 11, 26))).toEqual({ year: 2027, days: 6 })
+  expect(newYear(new Date(2026, 11, 31, 23))).toEqual({ year: 2027, days: 1 })
+  expect(newYear(new Date(2027, 0, 1))).toEqual({ year: 2027, days: 0 })
+  expect(newYear(new Date(2027, 0, 6))).toBeNull()
+})
