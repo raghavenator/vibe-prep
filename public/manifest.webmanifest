@@ -1,0 +1,12 @@
+{
+  "name": "Vibe Prep", "short_name": "Vibe Prep",
+  "description": "Cozy daily interview practice in Python, C# and .NET",
+  "id": "./", "start_url": "./", "scope": "./", "display": "standalone",
+  "background_color": "#211820", "theme_color": "#211820",
+  "icons": [
+    { "src": "icon.svg", "type": "image/svg+xml", "sizes": "any" },
+    { "src": "icon-192.png", "type": "image/png", "sizes": "192x192" },
+    { "src": "icon-512.png", "type": "image/png", "sizes": "512x512", "purpose": "any maskable" }
+  ],
+  "share_target": { "action": "./", "method": "GET", "params": { "title": "title", "text": "text", "url": "url" } }
+}

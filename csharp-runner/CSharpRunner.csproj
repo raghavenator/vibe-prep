@@ -1,0 +1,49 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RuntimeIdentifier>browser-wasm</RuntimeIdentifier>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+    <DebugType>none</DebugType>
+    <!-- Stable file names: the web app loads _framework/dotnet.js by name. -->
+    <OverrideHtmlAssetPlaceholders>false</OverrideHtmlAssetPlaceholders>
+    <WasmFingerprintAssets>false</WasmFingerprintAssets>
+    <CompressionEnabled>false</CompressionEnabled>
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>partial</TrimMode>
+    <SuppressTrimAnalysisWarnings>true</SuppressTrimAnalysisWarnings>
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+    <UseSystemResourceKeys>false</UseSystemResourceKeys>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" />
+  </ItemGroup>
+  <!-- Code typed in the app can call any of these, so the trimmer must keep them whole. -->
+  <ItemGroup>
+    <TrimmerRootAssembly Include="CSharpRunner" />
+    <TrimmerRootAssembly Include="System.Private.CoreLib" />
+    <TrimmerRootAssembly Include="System.Runtime" />
+    <TrimmerRootAssembly Include="System.Collections" />
+    <TrimmerRootAssembly Include="System.Linq" />
+    <TrimmerRootAssembly Include="System.Console" />
+    <TrimmerRootAssembly Include="System.Memory" />
+    <TrimmerRootAssembly Include="System.Runtime.Numerics" />
+    <TrimmerRootAssembly Include="System.Text.RegularExpressions" />
+  </ItemGroup>
+  <!-- Reference assemblies the in-browser compiler compiles against. -->
+  <Target Name="EmbedReferenceAssemblies" BeforeTargets="AssignTargetPaths" DependsOnTargets="ResolveTargetingPackAssets">
+    <PropertyGroup>
+      <RefPack>@(ResolvedTargetingPack->WithMetadataValue('Identity','Microsoft.NETCore.App')->'%(Path)')</RefPack>
+      <RefPack Condition="'$(RefPack)' == ''">$(NetCoreTargetingPackRoot)/Microsoft.NETCore.App.Ref/$(BundledNETCoreAppPackageVersion)</RefPack>
+    </PropertyGroup>
+    <ItemGroup>
+      <RefName Include="System.Runtime;System.Collections;System.Linq;System.Console;System.Memory;System.Runtime.Numerics;System.Text.RegularExpressions" />
+      <EmbeddedResource Include="$(RefPack)/ref/net10.0/%(RefName.Identity).dll" LogicalName="ref/%(RefName.Identity).dll" WithCulture="false" />
+    </ItemGroup>
+  </Target>
+</Project>

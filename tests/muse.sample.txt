@@ -1,0 +1,93 @@
+Morning — Dec 26 set, running like normal.
+LeetCode rotation (from your list)
+
+1. Reverse Linked List
+2. Invert Binary Tree
+3. Maximum Depth of Binary Tree
+
+New question
+
+* Redundant Connection (medium — graph / union-find)
+
+Code review
+PR: Add points redemption at checkout — a customer spends loyalty points for a discount on their order.
+csharp
+
+```
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+
+public class Customer { public int Id { get; set; } public string Email { get; set; } = ""; }
+public class PointBatch { public int Id { get; set; } public int CustomerId { get; set; } public int Points { get; set; } public DateTime ExpiresAt { get; set; } }
+
+public interface IPointsStore
+{
+    Task<Customer> GetCustomerAsync(int customerId, CancellationToken ct);
+    Task<List<PointBatch>> GetAllPointBatchesAsync(CancellationToken ct);
+    Task SaveChangesAsync(CancellationToken ct);
+}
+
+public interface IEmailSender { Task SendAsync(string to, string body, CancellationToken ct); }
+public interface ILogger { void Log(string message); }
+
+public class PointsRedemptionService
+{
+    private readonly IPointsStore _store;
+    private readonly IEmailSender _email;
+    private readonly ILogger _log;
+    private readonly TimeProvider _time;
+
+    public PointsRedemptionService(IPointsStore store, IEmailSender email, ILogger log, TimeProvider time)
+    {
+        _store = store;
+        _email = email;
+        _log = log;
+        _time = time;
+    }
+
+    public async Task<double> RedeemAsync(int customerId, int pointsToRedeem, double orderTotal, CancellationToken ct)
+    {
+        // code review: a comment that looks like a heading
+        var customer = await _store.GetCustomerAsync(customerId, ct)
+            ?? throw new ArgumentException("Unknown customer", nameof(customerId));
+
+        var allBatches = await _store.GetAllPointBatchesAsync(ct);
+        var batches = allBatches
+            .Where(b => b.CustomerId == customerId && b.Points > 0 && b.ExpiresAt > _time.GetUtcNow().UtcDateTime)
+            .OrderByDescending(b => b.ExpiresAt) // spend soonest-expiring points first
+            .ToList();
+
+        int available = batches.Sum(b => b.Points);
+        if (pointsToRedeem > available) pointsToRedeem = available;
+
+        double discount = Math.Min(pointsToRedeem * 0.01, orderTotal);
+
+        int remaining = pointsToRedeem;
+        foreach (var batch in batches)
+        {
+            if (remaining == 0) break;
+            int take = Math.Min(remaining, batch.Points);
+            batch.Points -= take;
+            remaining -= take;
+        }
+
+        await _store.SaveChangesAsync(ct);
+        _log.Log($"Customer {customerId} redeemed {pointsToRedeem} points, discount {discount.ToString("F2", CultureInfo.InvariantCulture)}");
+        _ = _email.SendAsync(customer.Email, $"You saved ${discount.ToString("F2", CultureInfo.InvariantCulture)} with points.", ct);
+        return discount;
+    }
+}
+```
+
+Review it like you would in an interview: your review comments, what you'd block on vs what's a nit, and anything you'd ask the author. One list, 7 issues on my count.
+.NET questions (2nd pass — answer, then I reveal)
+
+1. What's the difference between `async void` and `async Task`, and why is `async void` almost always wrong outside of event handlers?
+2. What is change tracking in EF Core, and what happens when you change a property on an entity that the DbContext is already tracking?
+3. What happens if you register the same interface twice with different implementations — when you inject that interface, which implementation do you get, and how do you get the other one?
+
+I'll check in at 2 PM.
