@@ -3,13 +3,14 @@ import { bySlug, problems } from '../data/problems'
 import { dayKey, isEmptySet, parseMuse, type SetProblem } from '../lib/muse'
 import { backup, dueIn, getState, parseDay, restore, rotation, saveSet, showDay, streak, today, useStore, type Rating } from '../lib/store'
 import { Village, WINDOWS } from '../ui/Village'
-import { Icon, Rich } from '../ui/bits'
+import { Icon, DoneElsewhere, Rich } from '../ui/bits'
 import { RATINGS } from './daily'
 
 export const problemLink = (p: SetProblem) => `#/p/${p.slug}${bySlug.has(p.slug) ? '' : `/${encodeURIComponent(p.title)}`}`
 
-function Task({ href, done, title, sub }: { href: string; done: boolean; title: string; sub?: string }) {
-  return <a className={`task ${done ? 'done' : ''}`} href={href}><i>{done && <Icon name="check" size={16} />}</i><span><b>{title}</b>{sub && <small>{sub}</small>}</span><Icon name="next" /></a>
+function Task({ href, done, title, sub, away }: { href: string; done: boolean; title: string; sub?: string; away?: string[] }) {
+  const link = <a className={`task ${done ? 'done' : ''}`} href={href}><i>{done && <Icon name="check" size={16} />}</i><span><b>{title}</b>{sub && <small>{sub}</small>}</span><Icon name="next" /></a>
+  return away ? <div className="taskrow">{link}<DoneElsewhere keys={away} what={title} /></div> : link
 }
 
 async function pasteFromClipboard() {
@@ -40,9 +41,9 @@ export function Today() {
       <main className="page today">
         {!set && <section className="invite"><div><h2>Got today's message from Muse?</h2><p>Copy the whole thing and paste it in. The problems, code review and .NET questions sort themselves out.</p></div><button className="btn main" onClick={pasteFromClipboard}><Icon name="paste" /> Paste from Muse</button></section>}
         <section><h2>{set ? 'LeetCode' : 'LeetCode, while you wait'}</h2>
-          {picks.map((p) => { const known = bySlug.get(p.slug); return <Task key={p.slug} href={problemLink(p)} done={!!s.done[`${day}|p|${p.slug}`]} title={p.title} sub={[p.fresh && 'New today', known ? `${known.difficulty}, ${known.topic.toLowerCase()}` : p.note ?? 'Scratch pad'].filter(Boolean).join(' · ')} /> })}</section>
-        {set?.review && <section><h2>Code review</h2><Task href={`#/review/${day}`} done={!!s.done[`${day}|review`]} title={set.review.title} sub={`${s.reviews[day]?.comments.length ?? 0}${set.review.expected ? ` of ${set.review.expected}` : ''} issues noted`} /></section>}
-        {!!set?.questions.length && <section><h2>.NET questions</h2><Task href={`#/questions/${day}`} done={answered === set.questions.length} title={`${set.questions.length} questions`} sub={answered ? `${answered} answered` : 'Say your answers out loud'} /></section>}
+          {picks.map((p) => { const known = bySlug.get(p.slug); const k = `${day}|p|${p.slug}`; return <Task key={p.slug} away={[k]} href={problemLink(p)} done={!!s.done[`${day}|p|${p.slug}`]} title={p.title} sub={s.away?.[k] ? 'Done in LeetCode' : [p.fresh && 'New today', known ? `${known.difficulty}, ${known.topic.toLowerCase()}` : p.note ?? 'Scratch pad'].filter(Boolean).join(' · ')} /> })}</section>
+        {set?.review && <section><h2>Code review</h2><Task away={[`${day}|review`]} href={`#/review/${day}`} done={!!s.done[`${day}|review`]} title={set.review.title} sub={s.away?.[`${day}|review`] ? 'Done in Muse' : `${s.reviews[day]?.comments.length ?? 0}${set.review.expected ? ` of ${set.review.expected}` : ''} issues noted`} /></section>}
+        {!!set?.questions.length && <section><h2>.NET questions</h2><Task away={set.questions.map((_, i) => `${day}|q|${i}`)} href={`#/questions/${day}`} done={answered === set.questions.length} title={`${set.questions.length} questions`} sub={set.questions.every((_, i) => s.away?.[`${day}|q|${i}`]) ? 'Done in Muse' : answered ? `${answered} answered` : 'Say your answers out loud'} /></section>}
         <section><h2>Race yourself</h2><Task href="#/net/g/quiz/all" done={Object.keys(s.done).some((k) => k.startsWith(`${day}|net|`))} title="Ten .NET questions" sub={s.best['quiz:all'] ? `Beat ${s.best['quiz:all'].score.toLocaleString()}` : 'From your list of 99'} /></section>
         {set && <button className="link" onClick={pasteFromClipboard}>Replace or add another message</button>}
       </main>

@@ -3,9 +3,10 @@ import { bySlug, solutionFor, starter, testsFor } from '../data/problems'
 import type { Problem } from '../data/types'
 import { matches } from '../lib/compare'
 import { engines, isPython, LANGS, type Lang, type RunResult } from '../lib/runner'
-import { finish, recordSolve, today, update, useStore } from '../lib/store'
+import { recordSolve, today, update, useStore } from '../lib/store'
 import { Editor, type EditorHandle } from '../ui/Editor'
-import { Icon, Rich } from '../ui/bits'
+import { DoneElsewhere, Icon, Rich } from '../ui/bits'
+import { Cat, Hints, Lights, Porch, Tiles } from '../ui/Nook'
 import { Player } from '../viz/Player'
 import { canDraw, draw } from '../viz/scenes'
 
@@ -38,6 +39,8 @@ function Timer({ onStart, startedAt }: { onStart: (at: number | null) => void; s
 type Tab = 'problem' | 'picture' | 'solution' | 'code'
 type Report = { kind: 'run' | 'submit'; result: RunResult; cases: { args: unknown[]; expected?: unknown }[]; order?: Problem['order'] }
 
+const verdictsOf = ({ result, cases, order }: Report) => result.cases.map((r, i) => (r.error ? false : 'expected' in cases[i] ? matches(r.value, cases[i].expected, order) : null))
+
 export function ProblemPage({ slug, title }: { slug: string; title?: string }) {
   const p = bySlug.get(slug)
   const s = useStore()
@@ -55,7 +58,7 @@ export function ProblemPage({ slug, title }: { slug: string; title?: string }) {
   const editor = useRef<EditorHandle>(null)
   const running = useRef(false)
   const tests = useMemo(() => p ? testsFor(p, lang) : [], [p, lang])
-  const done = !!s.done[`${today()}|p|${slug}`]
+  const doneKey = `${today()}|p|${slug}`
   useEffect(() => { setReport(null); setWon(false); editor.current?.showErrors([]) }, [lang, slug])
 
   const ownArgs = useMemo(() => {
@@ -92,25 +95,26 @@ export function ProblemPage({ slug, title }: { slug: string; title?: string }) {
   latest.current = go
 
   const name = p?.title ?? title ?? 'Scratch pad'
-  const tabs: [Tab, string][] = p ? [['problem', 'Problem'], ['picture', 'Visualise'], ['solution', 'Solution'], ['code', 'Code']] : [['problem', 'Problem'], ['code', 'Code']]
+  const tabs: [Tab, string][] = p ? [['problem', 'Puzzle'], ['picture', 'Watch it'], ['solution', 'Answer'], ['code', 'My code']] : [['problem', 'Puzzle'], ['code', 'My code']]
   return (
     <div className="work" data-tab={tab}>
       <section className="left">
+        <Porch seed={slug} lit={!!s.solves[slug]?.length || !!s.done[doneKey]}><h1>{name}</h1>{p && <p>{p.difficulty}, {p.topic.replace(/^[A-Z](?=[a-z])/, (x) => x.toLowerCase())}</p>}</Porch>
         <div className="tabs" role="tablist">{tabs.map(([id, label]) => <button key={id} role="tab" aria-selected={tab === id} className={id === 'code' ? 'phone' : ''} onClick={() => setTab(id)}>{label}</button>)}</div>
         <div className="scroll">
           {(tab === 'problem' || tab === 'code') && <>
-            <header className="ptitle"><h1>{name}</h1>{p && <p><span className={`level ${p.difficulty}`}>{p.difficulty}</span> {p.topic}</p>}</header>
-            <Timer startedAt={startedAt} onStart={setStartedAt} />
+            <div className="row"><Timer startedAt={startedAt} onStart={setStartedAt} />{s.away?.[doneKey] && <span>Done in LeetCode.</span>}<DoneElsewhere keys={[doneKey]} what={name} /></div>
             {p ? <>
               {p.ask.split('\n\n').map((x, i) => <p key={i}><Rich text={x} /></p>)}
-              {tests.slice(0, p.shown).map((c, i) => <div className="example" key={i}><b>Example {i + 1}</b><p>In: <code>{inputText(p, c.args)}</code></p><p>Out: <code>{short(c.expected)}</code></p></div>)}
-              <ul className="limits">{p.constraints.map((c) => <li key={c}>{c}</li>)}</ul>
+              {tests.slice(0, p.shown).map((c, i) => <div className="example" key={i}>
+                <div>{p.params.map(([n, type], j) => <p key={n}><b>{n}</b><Tiles value={c.args[j]} text={short(c.args[j])} chain={type === 'ListNode'} grid={type === 'char[][]'} /></p>)}</div>
+                <p className="out"><b>gives back</b><Tiles value={c.expected} text={short(c.expected)} chain={p.returns === 'ListNode'} /></p></div>)}
+              <div className="limits"><h2>Good to know</h2><ul>{p.constraints.map((c) => <li key={c}>{c}</li>)}</ul></div>
               <Hints key={slug} list={p.hints} />
               <a className="link" href={`https://leetcode.com/problems/${LEETCODE[slug] ?? slug}/`} target="_blank" rel="noreferrer">Open on LeetCode <Icon name="out" size={16} /></a>
             </> : <>
               <p>This one isn't in the app yet, so there are no tests or pictures for it. Read it on LeetCode, then work it out in the scratch pad here. Whatever you print shows up under the code.</p>
               <a className="link" href={`https://leetcode.com/problemset/?search=${encodeURIComponent(name)}`} target="_blank" rel="noreferrer">Find it on LeetCode <Icon name="out" size={16} /></a>
-              <p><button className="btn" onClick={() => finish(`${today()}|p|${slug}`, !done)}><Icon name="check" /> {done ? 'Done today. Undo?' : 'Mark as done'}</button></p>
             </>}
           </>}
           {tab === 'picture' && p && <Picture key={slug} p={p} own={own} setOwn={setOwn} ownArgs={ownArgs} />}
@@ -119,27 +123,23 @@ export function ProblemPage({ slug, title }: { slug: string; title?: string }) {
       </section>
 
       <section className="right">
-        <div className="bar">
-          <select id="language" aria-label="Language" value={lang} onChange={(e) => { const l = e.target.value as Lang; update((x) => { x.settings.lang = l }) }}>{(Object.keys(LANGS) as Lang[]).map((l) => <option key={l} value={l}>{LANGS[l]}</option>)}</select>
-          <button className="ghost words" onClick={() => { if (code === blank || confirm('Clear your code and start again?')) update((x) => { delete x.code[key] }) }}>Reset</button>
-          <span className="grow" />
-          <button className="btn" disabled={busy} title="Ctrl + Enter" onClick={() => go('run')}><Icon name="play" /> Run</button>
-          {p && <button className="btn main" disabled={busy} title="Ctrl + Shift + Enter" onClick={() => go('submit')}>Submit</button>}
-        </div>
+        {p && <Lights total={tests.length} verdicts={report ? verdictsOf(report) : []} />}
         {engine.state === 'loading' && <p className="status">Getting {LANGS[lang]} ready{engine.pct ? `: ${engine.pct}%` : ''}. The first time takes longest; you can start writing.</p>}
         {engine.state === 'failed' && <p className="status warn">{LANGS[lang]} couldn't load. <button className="link" onClick={() => void engines[lang].start().catch(() => {})}>Try again</button></p>}
         <Editor ref={editor} value={code} lang={lang} onChange={(v) => { if (v !== code) update((x) => { x.code[key] = { text: v, at: Date.now() } }) }} onRun={() => latest.current('run')} onSubmit={() => latest.current('submit')} />
         {(busy || report) && <Results busy={busy} report={report} p={p} won={won} onClose={() => setReport(null)} />}
+        <div className="bar desk">
+          <select id="language" aria-label="Language" value={lang} onChange={(e) => { const l = e.target.value as Lang; update((x) => { x.settings.lang = l }) }}>{(Object.keys(LANGS) as Lang[]).map((l) => <option key={l} value={l}>{LANGS[l]}</option>)}</select>
+          <button className="ghost words" onClick={() => { if (code === blank || confirm('Clear your code and start again?')) update((x) => { delete x.code[key] }) }}>Clear</button>
+          <span className="grow" />
+          <button className="btn" disabled={busy} title="Ctrl + Enter" onClick={() => go('run')}><Icon name="play" /> Try it</button>
+          {p && <button className="btn main" disabled={busy} title="Ctrl + Shift + Enter" onClick={() => go('submit')}>Hand it in</button>}
+        </div>
       </section>
     </div>
   )
 }
 const LEETCODE: Record<string, string> = { 'two-sum-ii': 'two-sum-ii-input-array-is-sorted' }
-
-function Hints({ list }: { list: string[] }) {
-  const [n, set] = useState(0)
-  return <div className="hints">{list.slice(0, n).map((h, i) => <p key={i}><b>Hint {i + 1}</b> {h}</p>)}{n < list.length && <button className="btn" onClick={() => set(n + 1)}>{n ? 'Another hint' : 'Give me a hint'}</button>}</div>
-}
 
 function Picture({ p, own, setOwn, ownArgs }: { p: Problem; own: string[] | null; setOwn: (v: string[] | null) => void; ownArgs: unknown[] | 'bad' | null }) {
   const examples = useMemo(() => p.tests().slice(0, p.shown), [p])
@@ -159,7 +159,7 @@ function Picture({ p, own, setOwn, ownArgs }: { p: Problem; own: string[] | null
         {examples.map((_, i) => <button key={i} aria-pressed={pick === i} onClick={() => setPick(i)}>Example {i + 1}</button>)}
         <button aria-pressed={pick < 0} onClick={() => { setPick(-1); if (!own) setOwn(examples[0].args.map((a) => (typeof a === 'string' ? a : JSON.stringify(a)))) }}>Your own</button>
       </div>
-      {pick < 0 && own && <div className="own">{p.params.map(([n], i) => <label key={n}>{n}<input id={`own-${n}`} value={own[i]} autoCapitalize="off" onChange={(e) => setOwn(own.map((x, j) => (j === i ? e.target.value : x)))} /></label>)}<p className="soft">Run also tries your code on this.</p></div>}
+      {pick < 0 && own && <div className="own">{p.params.map(([n], i) => <label key={n}>{n}<input id={`own-${n}`} value={own[i]} autoCapitalize="off" onChange={(e) => setOwn(own.map((x, j) => (j === i ? e.target.value : x)))} /></label>)}<p className="soft">Try it also runs your code on this.</p></div>}
       {!scene ? <p className="warn">{ownArgs === 'bad' ? 'That input doesn\'t read as the right type yet. Lists look like [1, 2, 3].' : 'That input is too big, or not valid for this problem. Try something smaller.'}</p> : <>
         <h2>What it's asking</h2>
         <Player frames={scene.question} />
@@ -172,26 +172,26 @@ function Picture({ p, own, setOwn, ownArgs }: { p: Problem; own: string[] | null
 
 function Solution({ p, lang }: { p: Problem; lang: Lang }) {
   const [open, setOpen] = useState(false)
-  if (!open) return <div className="veil"><p>The worked solution is here when you want it. The hints and Visualise give away less.</p><button className="btn" onClick={() => setOpen(true)}>Show the solution</button></div>
+  if (!open) return <div className="veil"><p>The worked solution is here when you want it. The cat's hints and Watch it give away less.</p><button className="btn" onClick={() => setOpen(true)}>Show the solution</button></div>
   return <><h2>The idea</h2><p>{p.idea}</p><p><b>Cost:</b> {p.complexity}</p><pre className="code">{solutionFor(p, lang)}</pre></>
 }
 
 function Results({ busy, report, p, won, onClose }: { busy: boolean; report: Report | null; p?: Problem; won: boolean; onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => { box.current?.scrollIntoView({ block: 'nearest' }) }, [busy])
-  if (busy || !report) return <div className="results" ref={box}><p className="status">Running…</p></div>
-  const { result, cases, kind, order } = report
-  const verdicts = result.cases.map((r, i) => (r.error ? false : 'expected' in cases[i] ? matches(r.value, cases[i].expected, order) : null))
+  if (busy || !report) return <div className="results" ref={box}><p className="status">Trying it...</p></div>
+  const { result, cases, kind } = report
+  const verdicts = verdictsOf(report)
   const bad = verdicts.indexOf(false)
   const checked = cases.filter((c) => 'expected' in c).length, passed = verdicts.filter((v) => v === true).length
   const show = !p ? result.cases.map((_, i) => i) : kind === 'submit' ? (bad >= 0 ? [bad] : []) : result.cases.map((_, i) => i)
   return (
     <div className="results" ref={box} aria-live="polite">
       <button className="ghost shut" aria-label="Close results" onClick={onClose}><Icon name="close" /></button>
-      {won && <div className="won"><h3>Solved. All {checked} tests pass.</h3><p>A window just lit up in your village. This problem comes back in a few days, so it sticks.</p><a className="btn" href="#/">See the village</a></div>}
+      {won && <div className="won"><Cat mood="happy" size={96} /><div><h3>Solved. All {checked} tests pass.</h3><p>A window just lit up in your village. This problem comes back in a few days, so it sticks.</p><a className="btn" href="#/">See the village</a></div></div>}
       {result.compileErrors && <><h3 className="warn">It doesn't {report.cases.length && p ? 'compile' : 'run'} yet</h3><ul className="errors">{result.compileErrors.map((e, i) => <li key={i}>{e.line ? <b>Line {e.line}</b> : null} {e.message}</li>)}</ul></>}
       {result.error && <p className="warn">{result.error}</p>}
-      {p && !won && !result.compileErrors && !result.error && <h3 className={bad >= 0 ? 'warn' : 'good'}>{bad >= 0 ? kind === 'submit' ? `Test ${bad + 1} of ${checked} didn't pass` : `${passed} of ${checked} examples pass` : kind === 'run' ? 'The examples pass. Submit to try the harder tests.' : 'All tests pass'}</h3>}
+      {p && !won && !result.compileErrors && !result.error && <h3 className={bad >= 0 ? 'warn' : 'good'}>{bad >= 0 ? kind === 'submit' ? `Test ${bad + 1} of ${checked} didn't pass` : `${passed} of ${checked} examples pass` : kind === 'run' ? 'The examples pass. Hand it in to face the harder ones.' : 'All tests pass'}</h3>}
       {show.map((i) => {
         const r = result.cases[i], c = cases[i]
         return (

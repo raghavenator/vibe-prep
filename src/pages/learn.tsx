@@ -32,9 +32,8 @@ function Spoken({ text, label, big }: { text: string; label: string; big?: boole
 }
 function VoiceSettings() {
   const s = useStore(), list = useVoices()
-  if (!canSpeak) return <p className="soft">This browser can't read aloud.</p>
   return <div className="row voices">
-    {list.length > 1 && <label>Voice <select id="voice" value={s.settings.voice ?? ''} onChange={(e) => update((x) => { x.settings.voice = e.target.value || undefined })}><option value="">Best available</option>{list.map((v) => <option key={v.voiceURI} value={v.voiceURI}>{v.name.replace(/^Microsoft |^Google /, '')}</option>)}</select></label>}
+    {list.length > 0 && <label>Voice <select id="voice" value={s.settings.device ? s.settings.voice ?? '' : ''} onChange={(e) => update((x) => { x.settings.voice = e.target.value || undefined; x.settings.device = !!e.target.value })}><option value="">Natural</option>{list.map((v) => <option key={v.voiceURI} value={v.voiceURI}>{v.name.replace(/^Microsoft |^Google /, '')}</option>)}</select></label>}
     <label>Speed <select id="rate" value={s.settings.rate ?? 1} onChange={(e) => update((x) => { x.settings.rate = +e.target.value })}>{[0.8, 0.9, 1, 1.15, 1.3, 1.5, 1.75].map((r) => <option key={r} value={r}>{r}x</option>)}</select></label>
   </div>
 }

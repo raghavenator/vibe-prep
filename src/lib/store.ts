@@ -12,7 +12,9 @@ export interface State {
   sets: Record<string, MuseSet & { at: number; raw?: string }>
   /** Every finished piece of work; each lights one window. Key: "2026-12-26|p|two-sum", "…|review", "…|q|0" */
   done: Record<string, number>
-  solves: Record<string, { at: number; lang: Lang; minutes?: number }[]>
+  /** Which of those were done somewhere else: a problem on LeetCode, the rest in the chat with Muse. */
+  away?: Record<string, number>
+  solves: Record<string, { at: number; lang: Lang; minutes?: number; away?: boolean }[]>
   code: Record<string, { text: string; at: number }>
   reviews: Record<string, { comments: Comment[]; at: number }>
   answers: Record<string, Answer>
@@ -21,7 +23,7 @@ export interface State {
   learn: Record<string, { lv: number; at: number }>
   /** Best run of each game, with its score as it went along, so you can race it. */
   best: Record<string, Best>
-  settings: { lang: Lang; voice?: string; rate?: number }
+  settings: { lang: Lang; voice?: string; device?: boolean; rate?: number }
 }
 export interface Best { score: number; at: number; trail: number[]; runs: { at: number; score: number }[] }
 const KEY = 'vibe-prep'
@@ -77,7 +79,26 @@ export function streak(s: State): number {
   return n
 }
 
-export const finish = (key: string, on = true) => update((s) => { if (on) s.done[key] ??= Date.now(); else delete s.done[key] })
+export const finish = (key: string, on = true) => update((s) => { if (on) s.done[key] ??= Date.now(); else delete s.done[key]; delete s.away?.[key] })
+/** Marks work as done on LeetCode or in the chat with Muse, or takes that back. Work finished here is left alone. */
+export const doneElsewhere = (keys: string[], on = true) => update((s) => markAway(s, keys, on))
+export function markAway(s: State, keys: string[], on: boolean, at = Date.now()) {
+  const away = (s.away ??= {})
+  for (const key of keys) {
+    if (on ? s.done[key] : !away[key]) continue
+    const [day, kind, slug] = key.split('|')
+    if (on) {
+      s.done[key] = away[key] = at
+      // A problem solved on LeetCode comes back for another go like any other.
+      if (kind === 'p') (s.solves[slug] ??= []).push({ at: day === dayKey(new Date(at)) ? at : +parseDay(day), lang: s.settings.lang, away: true })
+    } else {
+      delete s.done[key]; delete away[key]
+      if (kind !== 'p') continue
+      s.solves[slug] = (s.solves[slug] ?? []).filter((x) => !(x.away && dayKey(new Date(x.at)) === day))
+      if (!s.solves[slug].length) delete s.solves[slug]
+    }
+  }
+}
 export function recordSolve(slug: string, lang: Lang, minutes?: number) {
   update((s) => {
     ;(s.solves[slug] ??= []).push({ at: Date.now(), lang, minutes })
@@ -108,7 +129,7 @@ export function merge(a: State, b: State): State {
   }
   const solves = { ...a.solves }
   for (const [k, list] of Object.entries(b.solves ?? {})) solves[k] = [...new Map([...(solves[k] ?? []), ...list].map((x) => [x.at, x])).values()].sort((x, y) => x.at - y.at)
-  return { ...a, done: { ...b.done, ...a.done }, solves, sets: newer(a.sets, b.sets), code: newer(a.code, b.code), reviews: newer(a.reviews, b.reviews), answers: newer(a.answers, b.answers), feedback: newer(a.feedback, b.feedback), learn: newer(a.learn, b.learn), best: mergeBest(a.best, b.best) }
+  return { ...a, done: { ...b.done, ...a.done }, away: { ...b.away, ...a.away }, solves, sets: newer(a.sets, b.sets), code: newer(a.code, b.code), reviews: newer(a.reviews, b.reviews), answers: newer(a.answers, b.answers), feedback: newer(a.feedback, b.feedback), learn: newer(a.learn, b.learn), best: mergeBest(a.best, b.best) }
 }
 export function restore(text: string) {
   const other = JSON.parse(text)
@@ -126,13 +147,13 @@ export function reportFor(s: State, day: string): string {
     out.push('\nLeetCode')
     set.problems.forEach((p, i) => {
       const solve = s.solves[p.slug]?.filter((x) => dayKey(new Date(x.at)) === day).at(-1)
-      out.push(`${i + 1}. ${p.title}: ${solve ? `solved in ${LANGS[solve.lang]}${solve.minutes ? `, ${solve.minutes} min` : ''}` : s.done[`${day}|p|${p.slug}`] ? 'done' : 'not done yet'}`)
+      out.push(`${i + 1}. ${p.title}: ${solve?.away ? 'done on LeetCode' : solve ? `solved in ${LANGS[solve.lang]}${solve.minutes ? `, ${solve.minutes} min` : ''}` : s.done[`${day}|p|${p.slug}`] ? 'done' : 'not done yet'}`)
     })
   }
   const comments = s.reviews[day]?.comments ?? []
   if (set?.review) {
     out.push(`\nCode review: ${set.review.title}`)
-    if (!comments.length) out.push('Not done yet.')
+    if (!comments.length) out.push(s.away?.[`${day}|review`] ? 'Done with you already.' : 'Not done yet.')
     for (const kind of ['block', 'nit', 'ask'] as Kind[]) {
       const list = comments.filter((c) => c.kind === kind)
       if (!list.length) continue
@@ -142,7 +163,7 @@ export function reportFor(s: State, day: string): string {
   }
   if (set?.questions.length) {
     out.push('\n.NET questions')
-    set.questions.forEach((q, i) => out.push(`${i + 1}. ${q}\nMy answer: ${s.answers[`${day}|${i}`]?.text.trim() || 'not answered yet'}`))
+    set.questions.forEach((q, i) => out.push(`${i + 1}. ${q}\nMy answer: ${s.answers[`${day}|${i}`]?.text.trim() || (s.away?.[`${day}|q|${i}`] ? 'done with you already' : 'not answered yet')}`))
   }
   out.push('\nPlease mark these: tell me what I got right, what I missed, and then reveal your answers.')
   return out.join('\n')

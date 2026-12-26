@@ -25,8 +25,9 @@ describe('.NET cards', () => {
 })
 
 import { gaps, heard, nextLevel, saveRun } from '../src/lib/learn'
-import { merge, type State } from '../src/lib/store'
-import { sayable, sentences } from '../src/lib/voice'
+import { markAway, merge, reportFor, type State } from '../src/lib/store'
+import { existsSync } from 'node:fs'
+import { clipName, sayable, sentences } from '../src/lib/say'
 
 const blank = (): State => ({ v: 1, sets: {}, done: {}, solves: {}, code: {}, reviews: {}, answers: {}, feedback: {}, learn: {}, best: {}, settings: { lang: 'python' } })
 describe('learning', () => {
@@ -60,5 +61,28 @@ describe('learning', () => {
     expect(sayable('In C#, `List<int>` and .Result')).toBe('In C sharp, List of int and dot Result')
     expect(sayable('N+1 in ASP.NET Core - db.Users.ToList()')).toBe('N plus one in A S P dot net Core, db dot Users dot To List')
     for (const c of cards) expect(sentences(c.say).join(' ').replace(/\s/g, ''), c.id).toBe(c.say.replace(/\s/g, ''))
+  })
+})
+
+it('has a recording for every question and short answer', () => {
+  for (const c of cards) for (const t of [c.q, ...sentences(c.q), ...sentences(c.say)]) expect(existsSync(`public/voice/${clipName(t)}.mp3`), `${c.id}: run scripts/voice.mjs`).toBe(true)
+})
+
+describe('done elsewhere', () => {
+  const at = new Date(2026, 11, 26, 9).getTime(), d = '2026-12-26'
+  const set = { date: d, problems: [{ slug: 'two-sum', title: 'Two Sum' }], review: { title: 'Add X', brief: '', code: 'a', outro: '' }, questions: ['Why?', 'How?'], at }
+  it('lights windows, schedules the problem again, and can be undone', () => {
+    const s = blank(), keys = [`${d}|p|two-sum`, `${d}|review`, `${d}|q|0`]
+    s.done[`${d}|q|0`] = 5 // answered in the app
+    markAway(s, keys, true, at)
+    expect(Object.keys(s.done)).toHaveLength(3)
+    expect(s.solves['two-sum']).toEqual([{ at, lang: 'python', away: true }])
+    s.sets[d] = set
+    const r = reportFor(s, d)
+    expect(r).toContain('Two Sum: done on LeetCode'); expect(r).toContain('Done with you already.')
+    s.solves['two-sum'].unshift({ at: at - 1, lang: 'python' }) // a real solve the same day
+    markAway(s, keys, false, at)
+    expect(s.done).toEqual({ [`${d}|q|0`]: 5 }); expect(s.away).toEqual({})
+    expect(s.solves['two-sum']).toEqual([{ at: at - 1, lang: 'python' }])
   })
 })

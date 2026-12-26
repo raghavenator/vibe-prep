@@ -1,23 +1,36 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import clips from '../data/clips.json'
+import { clipName, sayable } from './say'
 import { getState } from './store'
 
-const synth = typeof window === 'undefined' ? undefined : window.speechSynthesis
-export const canSpeak = !!synth
+export { sentences } from './say'
 
-/** Code and symbols, spelled the way people say them. */
-export function sayable(text: string): string {
-  return text
-    .replace(/`/g, '')
-    .replace(/\bC#/g, 'C sharp').replace(/ASP\.NET/g, 'A S P dot net').replace(/(^|[^\w])\.NET\b/g, '$1dot net')
-    .replace(/(\w)<([A-Za-z, ]+)>/g, '$1 of $2').replace(/<>/g, ' of T')
-    .replace(/\bint\?/g, 'nullable int').replace(/\bstring\?/g, 'nullable string').replace(/\?\?/g, 'double question mark')
-    .replace(/\s==\s/g, ' double equals ').replace(/\s\+=\s?/g, ' plus equals ').replace(/=>/g, ' goes to ')
-    .replace(/\bI\/O\b/g, 'I O').replace(/\bN\+1\b/g, 'N plus one').replace(/\bO\((\w)\)/g, 'O of $1')
-    .replace(/(^|\s)\.(?=[A-Z])/g, '$1dot ').replace(/([a-z])\.(?=[A-Z])/g, '$1 dot ').replace(/\(\)/g, '')
-    .replace(/([a-z])([A-Z])/g, '$1 $2').replace(/\bthrow;/g, 'throw, on its own,').replace(/\bthrow ex;/g, 'throw ex,')
-    .replace(/~/g, '').replace(/_/g, ' ').replace(/ - /g, ', ').replace(/\s+/g, ' ').trim()
+const synth = typeof window === 'undefined' ? undefined : window.speechSynthesis
+export const canSpeak = typeof window !== 'undefined'
+
+// ---- recordings: the .NET questions and short answers, made by scripts/voice.mjs ----
+const recorded = new Set<string>(clips)
+const loading = new Map<string, Promise<Blob>>() // the few most recent, so the next sentence is ready in time
+function clip(text: string): Promise<Blob> | undefined {
+  const name = clipName(text)
+  if (getState().settings.device || !recorded.has(name)) return
+  const had = loading.get(name)
+  if (had) return had
+  const got = fetch(`${import.meta.env.BASE_URL}voice/${name}.mp3`).then((r) => { if (!r.ok) throw new Error(`Recording ${r.status}`); return r.blob() })
+  got.catch(() => loading.delete(name))
+  loading.set(name, got)
+  if (loading.size > 8) loading.delete(loading.keys().next().value!)
+  return got
 }
-export const sentences = (text: string) => text.match(/[^.!?]+(?:[.!?](?=\S)[^.!?]*)*[.!?]*["')]*\s*/g)?.map((x) => x.trim()).filter(Boolean) ?? [text]
+// One player for everything: phones only let a player start by itself once a tap has started it.
+const player = typeof Audio === 'undefined' ? undefined : new Audio()
+const HUSH = 'data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQIAAAAAAA=='
+let unlocked = false
+function quiet() {
+  if (!player) return
+  player.onended = player.onerror = null
+  player.pause()
+}
 
 export const voices = () => (synth?.getVoices() ?? []).filter((v) => /^en/i.test(v.lang))
 /** The nicest English voice on this device, unless one was chosen. */
@@ -33,6 +46,7 @@ export function useVoices() {
 }
 
 let owner: symbol | undefined // one voice at a time
+let release: (() => void) | undefined // tells whoever is reading that someone else has started
 /** Reads parts in order. `at` is the part being read, or -1. A number is a pause in seconds. */
 export function useReader(onEnd?: () => void) {
   const [at, setAt] = useState(-1)
@@ -42,12 +56,15 @@ export function useReader(onEnd?: () => void) {
   const stop = useCallback(() => {
     run.current++
     clearTimeout(timer.current)
-    if (owner === me.current) { owner = undefined; synth?.cancel() }
+    if (owner === me.current) { owner = undefined; synth?.cancel(); quiet() }
     setAt(-1)
   }, [])
   const read = useCallback((parts: (string | number)[], from = 0) => {
-    if (!synth) return
-    synth.cancel()
+    if (owner !== me.current) release?.()
+    release = () => { run.current++; clearTimeout(timer.current); setAt(-1) }
+    synth?.cancel()
+    quiet()
+    if (player && !unlocked) { player.src = HUSH; player.play().then(() => { unlocked = true }, () => {}) }
     clearTimeout(timer.current)
     owner = me.current
     const id = ++run.current
@@ -58,6 +75,27 @@ export function useReader(onEnd?: () => void) {
       setAt(i)
       const p = parts[i]
       if (typeof p === 'number') { timer.current = setTimeout(() => go(i + 1), p * 1000); return }
+      const sound = clip(p), after = parts.slice(i + 1).find((x) => typeof x === 'string')
+      if (sound && player) {
+        if (after) clip(after)
+        let url = '', over = false
+        const done = (ok: boolean) => { if (over) return; over = true; URL.revokeObjectURL(url); if (id !== run.current) return; if (ok) go(i + 1); else device(i, p) }
+        sound.then((blob) => {
+          if (id !== run.current || owner !== me.current) { if (id === run.current) setAt(-1); return }
+          url = URL.createObjectURL(blob)
+          player.onended = () => done(true)
+          player.onerror = () => done(false)
+          player.src = url
+          player.defaultPlaybackRate = player.playbackRate = getState().settings.rate ?? 1
+          player.play().catch(() => done(false))
+        }, () => done(false))
+        return
+      }
+      device(i, p)
+    }
+    /** The device's own voice, for text with no recording. */
+    const device = (i: number, p: string) => {
+      if (!synth) { go(i + 1); return }
       const text = sayable(p), u = new SpeechSynthesisUtterance(text), v = voice()
       if (v) { u.voice = v; u.lang = v.lang }
       u.rate = getState().settings.rate ?? 1

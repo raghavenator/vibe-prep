@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { doneElsewhere, useStore } from '../lib/store'
 import { canListen, prose, useSpeech } from '../lib/speech'
 
 const PATHS: Record<string, string> = {
@@ -54,4 +55,13 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
       <div><header><h2>{title}</h2><button className="ghost" aria-label="Close" onClick={() => ref.current!.close()}><Icon name="close" /></button></header>{children}</div>
     </dialog>
   )
+}
+
+/** For problems done on LeetCode, and reviews and questions done in the chat with Muse. Shows nothing once it was finished here. */
+export function DoneElsewhere({ keys, what }: { keys: string[]; what: string }) {
+  const s = useStore(), label = keys[0]?.includes('|p|') ? 'Done in LeetCode' : 'Done in Muse'
+  const left = keys.filter((k) => !s.done[k]), mine = keys.filter((k) => s.away?.[k])
+  if (left.length) return <button className="btn elsewhere" aria-label={`${what}: ${label}`} onClick={() => doneElsewhere(left)}><Icon name="check" size={18} /> {label}</button>
+  if (mine.length) return <button className="btn elsewhere on" aria-label={`${what}: undo ${label}`} onClick={() => doneElsewhere(mine, false)}>Undo</button>
+  return null
 }

@@ -2,7 +2,7 @@ import { classHighlighter, highlightCode } from '@lezer/highlight'
 import { useMemo, useState } from 'react'
 import { finish, reportFor, showDay, update, useStore, type Comment, type Kind, type Rating } from '../lib/store'
 import { csharpLang } from '../ui/Editor'
-import { CopyButton, Icon, MicText, Rich } from '../ui/bits'
+import { CopyButton, Icon, MicText, DoneElsewhere, Rich } from '../ui/bits'
 
 const KINDS: [Kind, string][] = [['block', 'Block on it'], ['nit', 'Nit'], ['ask', 'Ask the author']]
 
@@ -36,7 +36,7 @@ export function ReviewPage({ day }: { day: string }) {
   const [editing, setEditing] = useState<string | null>(null)
   const lines = useMemo(() => colour(r?.code ?? ''), [r?.code])
   if (!r) return <main className="page"><h1>No code review for {showDay(day)}</h1><a className="btn" href="#/import">Add a message from Muse</a></main>
-  const done = !!s.done[`${day}|review`]
+  const key = `${day}|review`, inMuse = !!s.away?.[key], done = !!s.done[key] && !inMuse
   const put = (fn: (c: Comment[]) => Comment[]) => update((x) => { x.reviews[day] = { comments: fn(x.reviews[day]?.comments ?? []), at: Date.now() } })
   const close = () => { setOpen(null); setText(''); setEditing(null) }
   const save = () => {
@@ -80,7 +80,7 @@ export function ReviewPage({ day }: { day: string }) {
         {comments.filter((c) => !c.line && c.id !== editing).map(note)}
         {open === 0 ? composer : <button className="btn" onClick={() => { setOpen(0); setText(''); setEditing(null) }}>Add an overall comment</button>}
       </section>
-      <button className={`btn ${done ? '' : 'main'}`} disabled={!comments.length && !done} onClick={() => finish(`${day}|review`, !done)}><Icon name="check" /> {done ? 'Review done. Reopen?' : 'Finish my review'}</button>
+      <div className="row">{inMuse ? <p>You did this one in Muse.</p> : <button className={`btn ${done ? '' : 'main'}`} disabled={!comments.length && !done} onClick={() => finish(key, !done)}><Icon name="check" /> {done ? 'Review done. Reopen?' : 'Finish my review'}</button>}<DoneElsewhere keys={[key]} what="Code review" /></div>
       <Feedback day={day} />
     </main>
   )
@@ -96,15 +96,15 @@ export function QuestionsPage({ day }: { day: string }) {
     <main className="page">
       <header><p className="soft">.NET questions, {showDay(day)}</p><h1>Answer like someone's across the table</h1>{set.questionsNote && <p className="soft">{set.questionsNote}</p>}</header>
       {set.questions.map((q, i) => {
-        const key = `${day}|${i}`, a = s.answers[key]
+        const key = `${day}|${i}`, a = s.answers[key], k = `${day}|q|${i}`, inMuse = !!s.away?.[k]
         const put = (part: object) => update((x) => { x.answers[key] = { ...(x.answers[key] ?? { text: '' }), ...part, at: Date.now() } })
         return (
           <section className="qa" key={key}>
             <h2><Rich text={q} /></h2>
             <MicText label={`Answer to question ${i + 1}`} value={a?.text ?? ''} rows={4} placeholder="Say it out loud with the mic, or type" onChange={(text) => put({ text })} />
             <div className="row">
-              <button className={`btn ${a?.done ? '' : 'main'}`} disabled={!a?.text.trim() && !a?.done} onClick={() => { put({ done: !a?.done }); finish(`${day}|q|${i}`, !a?.done) }}><Icon name="check" /> {a?.done ? 'Answered. Reopen?' : 'That\'s my answer'}</button>
-              {a?.done && <div className="seg" role="radiogroup" aria-label="After the reveal, how did you do?">{RATINGS.map(([r, label]) => <button key={r} role="radio" aria-checked={a.rating === r} onClick={() => put({ rating: r })}>{label}</button>)}</div>}
+              {inMuse ? <p>Done in Muse.</p> : <button className={`btn ${a?.done ? '' : 'main'}`} disabled={!a?.text.trim() && !a?.done} onClick={() => { put({ done: !a?.done }); finish(k, !a?.done) }}><Icon name="check" /> {a?.done ? 'Answered. Reopen?' : 'That\'s my answer'}</button>}<DoneElsewhere keys={[k]} what={`Question ${i + 1}`} />
+              {(a?.done || inMuse) && <div className="seg" role="radiogroup" aria-label="After the reveal, how did you do?">{RATINGS.map(([r, label]) => <button key={r} role="radio" aria-checked={a?.rating === r} onClick={() => put({ rating: r })}>{label}</button>)}</div>}
             </div>
             {a?.done && !a.rating && <p className="soft">Once Muse reveals the answer, mark how you did. You can filter by it later.</p>}
           </section>)

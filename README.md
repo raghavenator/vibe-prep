@@ -6,6 +6,7 @@ A cozy, dark place for daily interview practice, on a computer or a phone.
 
 - **24 problems** with tests, hints, worked solutions and step-by-step pictures.
 - **.NET street**: 99 interview answers in nine topics, each with a hands-on picture, cards read aloud, a hands-free listening mode, and five games that race you against your own best run. The text is in `src/data/net.json` and the quiz material in `src/data/netplay.ts`.
+- **A natural voice** for the .NET questions and short answers, recorded ahead of time with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0). After changing that text, run `scripts/voice.mjs`; its first lines say how.
 - **Python 3, Python 2 and C#** run inside the browser (Pyodide, PyPy.js 2.7, and Roslyn on .NET WebAssembly). Python 2 can only recurse a few hundred calls deep, so its largest tests are shallower. There is no server.
 - **Talk code.** Say "for i in range length of nums, new line" and it lands indented. The rules are in `src/lib/dictation.ts`.
 - **Daily set from Muse.** Paste the whole message; the problems, code review and .NET questions sort themselves out. When you're done, copy your answers back as one message.

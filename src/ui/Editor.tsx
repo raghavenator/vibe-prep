@@ -106,7 +106,7 @@ export function Editor({ value, lang, onChange, onRun, onSubmit, ref }: { value:
     if (/^(undo|undo that|scratch that|undo it)$/.test(plain)) { undo(v); return }
     if (/^(redo|redo that)$/.test(plain)) { redo(v); return }
     if (/^(run|run it|run code|run the code|run my code)$/.test(plain)) { calls.current.onRun(); return }
-    if (/^(submit|submit it|submit code|submit my code)$/.test(plain)) { calls.current.onSubmit(); return }
+    if (/^(submit|submit it|submit code|submit my code|hand it in|hand in)$/.test(plain)) { calls.current.onSubmit(); return }
     if (/^(stop listening|stop dictating|stop dictation)$/.test(plain)) { speech.stop(); return }
     const { from, to } = v.state.selection.main
     const old = v.state.doc.toString(), base = old.slice(0, from) + old.slice(to)
@@ -155,7 +155,7 @@ export function Editor({ value, lang, onChange, onRun, onSubmit, ref }: { value:
 const SHORTCUTS = [
   ['Ctrl+K, Ctrl+C', 'Comment the selected lines'], ['Ctrl+K, Ctrl+U', 'Uncomment them'], ['Ctrl+/', 'Comment or uncomment'],
   ['Tab / Shift+Tab', 'Indent or outdent'], ['Alt+Up / Down', 'Move the line'], ['Shift+Alt+Down', 'Copy the line down'], ['Ctrl+Shift+K', 'Delete the line'],
-  ['Ctrl+D', 'Select the next match'], ['Ctrl+F', 'Find and replace'], ['Ctrl+Enter', 'Run'], ['Ctrl+Shift+Enter', 'Submit'],
+  ['Ctrl+D', 'Select the next match'], ['Ctrl+F', 'Find and replace'], ['Ctrl+Enter', 'Try it'], ['Ctrl+Shift+Enter', 'Hand it in'],
 ]
 
 function VoiceHelp({ lang, onClose }: { lang: Lang; onClose: () => void }) {
@@ -172,7 +172,7 @@ function VoiceHelp({ lang, onClose }: { lang: Lang; onClose: () => void }) {
       {rows.map(([title, list]) => <section key={title}><h3>{title}</h3>{list.map((s) => <div className="say" key={s}><span>{s}</span><pre>{show(s)}</pre></div>)}</section>)}
       <section><h3>Moving around</h3>
         <p><b>end block</b> steps out one level. <b>else</b> lines up with its if. <b>go to line 5</b>, <b>end of line</b>, <b>delete line</b>, <b>delete word</b>, <b>close</b> (nearest bracket).</p>
-        <p><b>undo</b> or <b>scratch that</b> takes back the last phrase. <b>run code</b>, <b>submit</b> and <b>stop listening</b> work too.</p>
+        <p><b>undo</b> or <b>scratch that</b> takes back the last phrase. <b>run code</b>, <b>hand it in</b> and <b>stop listening</b> work too.</p>
         <p><b>camel case</b> / <b>snake case</b> before a new name picks its style.</p></section>
       <section><h3>Keyboard shortcuts</h3>
         <dl className="shortcuts">{SHORTCUTS.map(([keys, what]) => <div key={keys}><dt>{keys}</dt><dd>{what}</dd></div>)}</dl></section>
