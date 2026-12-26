@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { bySlug, starter } from '../data/problems'
+import { bySlug, solutionFor, starter, testsFor } from '../data/problems'
 import type { Problem } from '../data/types'
 import { matches } from '../lib/compare'
-import { engines, type Lang, type RunResult } from '../lib/runner'
+import { engines, isPython, LANGS, type Lang, type RunResult } from '../lib/runner'
 import { finish, recordSolve, today, update, useStore } from '../lib/store'
 import { Editor, type EditorHandle } from '../ui/Editor'
 import { Icon, Rich } from '../ui/bits'
@@ -43,7 +43,7 @@ export function ProblemPage({ slug, title }: { slug: string; title?: string }) {
   const s = useStore()
   const lang = s.settings.lang
   const key = `${slug}|${lang}`
-  const blank = p ? starter(p, lang) : lang === 'python' ? '# Scratch pad: print() shows up below\n' : '// Scratch pad: Console.WriteLine() shows up below\n'
+  const blank = p ? starter(p, lang) : isPython(lang) ? '# Scratch pad: print shows up below\n' : '// Scratch pad: Console.WriteLine() shows up below\n'
   const code = s.code[key]?.text ?? blank
   const engine = useEngine(lang)
   const [tab, setTab] = useState<Tab>('problem')
@@ -54,7 +54,7 @@ export function ProblemPage({ slug, title }: { slug: string; title?: string }) {
   const [won, setWon] = useState(false)
   const editor = useRef<EditorHandle>(null)
   const running = useRef(false)
-  const tests = useMemo(() => p?.tests() ?? [], [p])
+  const tests = useMemo(() => p ? testsFor(p, lang) : [], [p, lang])
   const done = !!s.done[`${today()}|p|${slug}`]
   useEffect(() => { setReport(null); setWon(false); editor.current?.showErrors([]) }, [lang, slug])
 
@@ -77,8 +77,8 @@ export function ProblemPage({ slug, title }: { slug: string; title?: string }) {
     setBusy(true); setWon(false); setTab('code')
     try {
       const cases: Report['cases'] = !p ? [{ args: [] }] : kind === 'submit' ? tests : [...tests.slice(0, p.shown), ...(ownArgs && ownArgs !== 'bad' ? [{ args: ownArgs }] : [])]
-      const result = await engines[lang].run({ code: s.code[key]?.text ?? blank, method: p ? p.method[lang] : null, params: p?.params.map((x) => x[1]) ?? [], returns: p?.returns ?? '', cases: cases.map((c) => c.args) })
-        .catch((e): RunResult => ({ cases: [], error: `${lang === 'python' ? 'Python' : 'C#'} couldn't start. Check your connection and run again. (${e.message})` }))
+      const result = await engines[lang].run({ code: s.code[key]?.text ?? blank, method: p ? p.method[isPython(lang) ? 'python' : 'csharp'] : null, params: p?.params.map((x) => x[1]) ?? [], returns: p?.returns ?? '', cases: cases.map((c) => c.args) })
+        .catch((e): RunResult => ({ cases: [], error: `${LANGS[lang]} couldn't start. Check your connection and run again. (${e.message})` }))
       setReport({ kind, result, cases, order: p?.order })
       editor.current?.showErrors(result.compileErrors ?? [])
       const passed = p && kind === 'submit' && !result.error && !result.compileErrors && result.cases.length === cases.length && result.cases.every((r, i) => !r.error && matches(r.value, cases[i].expected, p.order))
@@ -120,14 +120,14 @@ export function ProblemPage({ slug, title }: { slug: string; title?: string }) {
 
       <section className="right">
         <div className="bar">
-          <div className="seg" role="radiogroup" aria-label="Language">{(['python', 'csharp'] as Lang[]).map((l) => <button key={l} role="radio" aria-checked={lang === l} onClick={() => update((x) => { x.settings.lang = l })}>{l === 'python' ? 'Python' : 'C#'}</button>)}</div>
+          <select id="language" aria-label="Language" value={lang} onChange={(e) => { const l = e.target.value as Lang; update((x) => { x.settings.lang = l }) }}>{(Object.keys(LANGS) as Lang[]).map((l) => <option key={l} value={l}>{LANGS[l]}</option>)}</select>
           <button className="ghost words" onClick={() => { if (code === blank || confirm('Clear your code and start again?')) update((x) => { delete x.code[key] }) }}>Reset</button>
           <span className="grow" />
           <button className="btn" disabled={busy} title="Ctrl + Enter" onClick={() => go('run')}><Icon name="play" /> Run</button>
           {p && <button className="btn main" disabled={busy} title="Ctrl + Shift + Enter" onClick={() => go('submit')}>Submit</button>}
         </div>
-        {engine.state === 'loading' && <p className="status">Getting {lang === 'python' ? 'Python' : 'C#'} ready{engine.pct ? `: ${engine.pct}%` : ''}. The first time takes longest; you can start writing.</p>}
-        {engine.state === 'failed' && <p className="status warn">{lang === 'python' ? 'Python' : 'C#'} couldn't load. <button className="link" onClick={() => void engines[lang].start().catch(() => {})}>Try again</button></p>}
+        {engine.state === 'loading' && <p className="status">Getting {LANGS[lang]} ready{engine.pct ? `: ${engine.pct}%` : ''}. The first time takes longest; you can start writing.</p>}
+        {engine.state === 'failed' && <p className="status warn">{LANGS[lang]} couldn't load. <button className="link" onClick={() => void engines[lang].start().catch(() => {})}>Try again</button></p>}
         <Editor ref={editor} value={code} lang={lang} onChange={(v) => { if (v !== code) update((x) => { x.code[key] = { text: v, at: Date.now() } }) }} onRun={() => latest.current('run')} onSubmit={() => latest.current('submit')} />
         {(busy || report) && <Results busy={busy} report={report} p={p} won={won} onClose={() => setReport(null)} />}
       </section>
@@ -173,7 +173,7 @@ function Picture({ p, own, setOwn, ownArgs }: { p: Problem; own: string[] | null
 function Solution({ p, lang }: { p: Problem; lang: Lang }) {
   const [open, setOpen] = useState(false)
   if (!open) return <div className="veil"><p>The worked solution is here when you want it. The hints and Visualise give away less.</p><button className="btn" onClick={() => setOpen(true)}>Show the solution</button></div>
-  return <><h2>The idea</h2><p>{p.idea}</p><p><b>Cost:</b> {p.complexity}</p><pre className="code">{p.solution[lang]}</pre></>
+  return <><h2>The idea</h2><p>{p.idea}</p><p><b>Cost:</b> {p.complexity}</p><pre className="code">{solutionFor(p, lang)}</pre></>
 }
 
 function Results({ busy, report, p, won, onClose }: { busy: boolean; report: Report | null; p?: Problem; won: boolean; onClose: () => void }) {

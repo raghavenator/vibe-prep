@@ -9,7 +9,7 @@ import { tags as t } from '@lezer/highlight'
 import { basicSetup } from 'codemirror'
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
 import { dictate } from '../lib/dictation'
-import type { CompileError, Lang } from '../lib/runner'
+import { isPython, type CompileError, type Lang } from '../lib/runner'
 import { canListen, useSpeech } from '../lib/speech'
 import { Icon, Sheet } from './bits'
 
@@ -75,7 +75,7 @@ export function Editor({ value, lang, onChange, onRun, onSubmit, ref }: { value:
     ;(view as { current: EditorView | null }).current = v
     return () => v.destroy()
   }, [])
-  useEffect(() => { view.current!.dispatch({ effects: language.current.reconfigure(lang === 'python' ? python() : csharpLang) }) }, [lang])
+  useEffect(() => { view.current!.dispatch({ effects: language.current.reconfigure(isPython(lang) ? python() : csharpLang) }) }, [lang])
   useEffect(() => {
     const v = view.current!
     if (v.state.doc.toString() !== value) {
@@ -133,7 +133,7 @@ export function Editor({ value, lang, onChange, onRun, onSubmit, ref }: { value:
   return (
     <div className="editor">
       <div className="cm" ref={host} />
-      <div className="keys" role="toolbar" aria-label="Symbols">{KEYS.map((k) => <button key={k} aria-label={k === '⇥' ? 'Indent' : k === '//' ? 'Comment or uncomment' : k} onPointerDown={(e) => e.preventDefault()} onClick={() => key(k)}>{k === '//' && lang === 'python' ? '#' : k}</button>)}</div>
+      <div className="keys" role="toolbar" aria-label="Symbols">{KEYS.map((k) => <button key={k} aria-label={k === '⇥' ? 'Indent' : k === '//' ? 'Comment or uncomment' : k} onPointerDown={(e) => e.preventDefault()} onClick={() => key(k)}>{k === '//' && isPython(lang) ? '#' : k}</button>)}</div>
       <div className={`voice ${speech.listening ? 'live' : ''}`}>
         <button className={`mic ${speech.listening ? 'live' : ''}`} aria-pressed={speech.listening} onClick={() => { if (canListen) speech.toggle(); else setVoice(true) }}><Icon name="mic" size={22} /><span>{speech.listening ? 'Listening' : 'Talk code'}</span></button>
         <p aria-live="polite" className={speech.listening || heard || speech.error || !canListen ? '' : 'idle'}>{speech.error ? <span className="warn">{speech.error}</span> : speech.interim ? <em>{speech.interim}</em> : heard ? <>Heard: “{heard}”</> : speech.listening ? 'Try “for i in range length of nums, new line”' : canListen ? 'Say it, and it lands indented.' : 'This browser can\'t listen. Use the text box with your keyboard\'s mic.'}</p>
@@ -159,7 +159,7 @@ const SHORTCUTS = [
 ]
 
 function VoiceHelp({ lang, onClose }: { lang: Lang; onClose: () => void }) {
-  const py = lang === 'python'
+  const py = isPython(lang)
   const show = (say: string) => { const d = dictate({ text: 'nums target seen best price low stack node queue left right need\n', pos: 65 }, say, lang); return d.text.slice(65).trimEnd() }
   const rows: [string, string[]][] = [
     ['Lines and blocks', ['if left is less than right new line', py ? 'for i in range length of nums new line' : 'for i in range nums dot length new line', 'for each price in nums new line', 'while left is less than right new line']],

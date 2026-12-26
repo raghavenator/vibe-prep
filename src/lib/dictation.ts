@@ -1,4 +1,4 @@
-import type { Lang } from './runner'
+import { isPython, type Lang } from './runner'
 
 /**
  * Spoken words → code. Pure: takes the document, the cursor and one phrase, returns the new document and cursor.
@@ -27,7 +27,7 @@ type Table = Map<string, Tok>
 function table(lang: Lang): Table {
   const t: Table = new Map()
   const add = (spoken: string, tok: Tok) => spoken.split('|').forEach((s) => t.set(s, tok))
-  const py = lang === 'python'
+  const py = isPython(lang)
 
   add('new line|newline|next line|enter|new lines|then', cmd('newline'))
   add('end block|close block|and block|n block|unindent|un indent|dedent|outdent|out dent|step out|go back out', cmd('out'))
@@ -85,7 +85,7 @@ function table(lang: Lang): Table {
     add('sorted|sorted of', fn1('sorted(')); add('sum of', fn1('sum(')); add('absolute value of|abs of', fn1('abs(')); add('set of', fn1('set(')); add('list of', fn1('list('))
     add('string of|str of', fn1('str(')); add('integer of|int of', fn1('int(')); add('counter of|counter', fn1('Counter(')); add('ord of', fn1('ord(')); add('tuple of', fn1('tuple('))
     add('max of|maximum of', fnN('max(')); add('min of|minimum of', fnN('min(')); add('range|range of|range from', fnN('range(')); add('zip|zip of', fnN('zip('))
-    add('print', fnN('print(')); add('heap push', fnN('heappush(')); add('heap pop', fnN('heappop('))
+    if (lang === 'python2') { add('print', kw('print')); add('x range|x range of|xrange|ex range', fnN('xrange(')) } else add('print', fnN('print(')); add('heap push', fnN('heappush(')); add('heap pop', fnN('heappop('))
   } else {
     add('length of|len of|size of', fn1('', '.Length')); add('count of', fn1('', '.Count'))
     add('absolute value of|abs of', fn1('Math.Abs(')); add('max of|maximum of|math max of|math dot max of', fnN('Math.Max(')); add('min of|minimum of|math min of|math dot min of', fnN('Math.Min('))
@@ -98,7 +98,7 @@ function table(lang: Lang): Table {
   }
   return t
 }
-const TABLES = { python: table('python'), csharp: table('csharp') }
+const TABLES = { python: table('python'), python2: table('python2'), csharp: table('csharp') }
 
 /** Methods after a dot. '0' takes nothing, '1' takes one value, 'n' takes everything up to the end of the line, 'p' is a property. */
 const members = (spec: string) => new Map(spec.trim().split(/\s+/).map((e) => { const [name, arity] = e.split(':'); return [name.toLowerCase().replace(/_/g, ''), { name, arity }] }))
@@ -136,7 +136,7 @@ class Writer {
   private assignTo = false
   constructor(public before: string, public after: string, private lang: Lang) {}
 
-  get py() { return this.lang === 'python' }
+  get py() { return isPython(this.lang) }
   get line() { return this.before.slice(this.before.lastIndexOf('\n') + 1) }
   get lineStart() { return this.before.length - this.line.length }
 
@@ -212,7 +212,7 @@ class Writer {
     if (!open || open.ch !== '(') return false
     if (this.lists.has(this.lineStart + open.at)) return true
     const head = this.line.slice(0, open.at)
-    return /(?:\b(?:max|min|range|zip|Max|Min)|\bdef \w+)$/.test(head)
+    return /(?:\b(?:max|min|x?range|zip|Max|Min)|\bdef \w+)$/.test(head)
   }
   takeAssign(): boolean { const a = this.assignTo; this.assignTo = false; return a }
   comparing(): boolean { return /^\s*(?:if|elif|while|else if|return)\b/.test(this.line) }
@@ -367,7 +367,7 @@ function expression(words: string[], lang: Lang, near: Writer): string {
 
 function run(out: Writer, w: string[], lang: Lang) {
   const T = TABLES[lang]
-  const py = lang === 'python'
+  const py = isPython(lang)
   const phraseAt = (i: number): [Tok, number] | null => {
     for (let n = Math.min(7, w.length - i); n > 0; n--) {
       const tok = T.get(w.slice(i, i + n).join(' '))
@@ -552,7 +552,7 @@ function run(out: Writer, w: string[], lang: Lang) {
 
     // After a dot: a method or property
     if (out.line.endsWith('.') && /^[a-z]/.test(word)) {
-      const M = MEMBERS[lang]
+      const M = MEMBERS[py ? 'python' : 'csharp']
       let hit: { name: string; arity: string } | undefined
       for (let n = Math.min(4, w.length - i); n > 0 && !hit; n--) { hit = M.get(w.slice(i, i + n).join('')); if (hit) i += n }
       if (!hit) { out.value(name(undefined, py ? 'snake' : 'pascal')); if (callNow) { out.openCall(callNow); callNow = '' } continue }

@@ -1,3 +1,4 @@
+import { type Lang } from '../lib/runner'
 import type { Problem, TestCase } from './types'
 
 const t = (expected: unknown, ...args: unknown[]): TestCase => ({ args, expected })
@@ -466,7 +467,7 @@ export const problems: Problem[] = [
     ask: 'You get `head`, the first node of a singly linked list. Turn the list around so every arrow points the other way, and return the new first node.\n\nIn the examples a list is written as an array, first node first.',
     constraints: ['0 ≤ number of nodes ≤ 5000', 'Try it with a loop, then with recursion'],
     params: [['head', 'ListNode']], returns: 'ListNode', method: { python: 'reverseList', csharp: 'ReverseList' }, shown: 2,
-    tests: () => [t([5, 4, 3, 2, 1], [1, 2, 3, 4, 5]), t([2, 1], [1, 2]), t([], []), t([7], [7]), t([3, 3, -1], [-1, 3, 3]), t(range(1000, (i) => 999 - i), range(1000))],
+    tests: (deep = 1000) => [t([5, 4, 3, 2, 1], [1, 2, 3, 4, 5]), t([2, 1], [1, 2]), t([], []), t([7], [7]), t([3, 3, -1], [-1, 3, 3]), t(range(deep, (i) => deep - 1 - i), range(deep))],
     hints: ['Each node only knows what comes after it. What must you save before changing its arrow?', 'Carry two names as you walk: the node you are on, and the one behind it.', 'Save next, point back to prev, step both forward. At the end, prev is the new head.'],
     idea: 'Walk the list turning one arrow at a time. Hold on to the next node before you turn, or the rest of the list floats away.',
     complexity: 'O(n) time, O(1) space',
@@ -575,6 +576,19 @@ export const problems: Problem[] = [
 
         depth(root)
         return best`,
+      python2: `class Solution(object):
+    def diameterOfBinaryTree(self, root):
+        best = [0]  # a list, because Python 2 has no nonlocal
+
+        def depth(node):
+            if not node:
+                return 0
+            left, right = depth(node.left), depth(node.right)
+            best[0] = max(best[0], left + right)
+            return 1 + max(left, right)
+
+        depth(root)
+        return best[0]`,
       csharp: `public class Solution
 {
     private int best;
@@ -687,7 +701,7 @@ export const problems: Problem[] = [
     ask: 'There are `numCourses` courses, numbered from 0. Each pair `[a, b]` in `prerequisites` means you must finish `b` before you can take `a`.\n\nReturn `true` if there is an order that lets you finish every course.',
     constraints: ['1 ≤ numCourses ≤ 2000', '0 ≤ prerequisites.length ≤ 5000', 'All pairs are different'],
     params: [['numCourses', 'int'], ['prerequisites', 'int[][]']], returns: 'bool', method: { python: 'canFinish', csharp: 'CanFinish' }, shown: 3,
-    tests: () => [t(true, 2, [[1, 0]]), t(false, 2, [[1, 0], [0, 1]]), t(true, 5, [[1, 0], [2, 0], [3, 1], [3, 2], [4, 3]]), t(true, 1, []), t(false, 4, [[1, 0], [2, 1], [3, 2], [1, 3]]), t(true, 3, [[0, 1], [0, 2], [1, 2]]), t(true, 2000, range(1999).map((i) => [i, i + 1]))],
+    tests: (deep = 2000) => [t(true, 2, [[1, 0]]), t(false, 2, [[1, 0], [0, 1]]), t(true, 5, [[1, 0], [2, 0], [3, 1], [3, 2], [4, 3]]), t(true, 1, []), t(false, 4, [[1, 0], [2, 1], [3, 2], [1, 3]]), t(true, 3, [[0, 1], [0, 2], [1, 2]]), t(true, deep, range(deep - 1).map((i) => [i, i + 1]))],
     hints: ['Draw an arrow from each prerequisite to its course. What shape makes it impossible?', 'It is impossible exactly when there is a loop.', 'Keep taking courses with nothing left to wait for. If you get stuck before the end, there is a loop.'],
     idea: 'Take any course that isn\'t waiting on anything, cross it off, and see what that unlocks. If courses remain and none is free, they are waiting on each other.',
     complexity: 'O(courses + pairs) time and space',
@@ -913,7 +927,7 @@ export const problems: Problem[] = [
     ask: 'A tree with nodes numbered 1 to n had one extra edge added, which made a loop. You get all the `edges`, in the order they were added.\n\nReturn the edge that can be removed to turn it back into a tree. If several would work, return the one that comes last in the list.',
     constraints: ['3 ≤ n ≤ 1000', 'edges.length = n', 'The graph is connected, with no repeated edges'],
     params: [['edges', 'int[][]']], returns: 'int[]', method: { python: 'findRedundantConnection', csharp: 'FindRedundantConnection' }, shown: 2,
-    tests: () => [t([2, 3], [[1, 2], [1, 3], [2, 3]]), t([1, 4], [[1, 2], [2, 3], [3, 4], [1, 4], [1, 5]]), t([2, 4], [[1, 2], [1, 3], [3, 4], [2, 4]]), t([3, 5], [[1, 2], [2, 3], [3, 4], [4, 5], [3, 5]]), t([1, 1000], [...range(999).map((i) => [i + 1, i + 2]), [1, 1000]])],
+    tests: (deep = 1000) => [t([2, 3], [[1, 2], [1, 3], [2, 3]]), t([1, 4], [[1, 2], [2, 3], [3, 4], [1, 4], [1, 5]]), t([2, 4], [[1, 2], [1, 3], [3, 4], [2, 4]]), t([3, 5], [[1, 2], [2, 3], [3, 4], [4, 5], [3, 5]]), t([1, deep], [...range(deep - 1).map((i) => [i + 1, i + 2]), [1, deep]])],
     hints: ['Add the edges one at a time. What is special about the one that closes the loop?', 'Its two ends were already connected before you added it.', 'Union-find: give each node a group leader. Same leader on both ends → that is the edge. Otherwise merge the groups.'],
     idea: 'Every useful edge joins two separate groups. The first edge whose ends are already in the same group is the one that closes the loop.',
     complexity: 'O(n · α(n)), close to O(n), time; O(n) space',
@@ -968,8 +982,21 @@ export function pyType(type: string): string {
   return inner ? `List[${pyType(inner[1])}]` : PY[type]
 }
 
-export function starter(p: Problem, lang: 'python' | 'csharp'): string {
+/** The Python 2 engine runs out of stack a few hundred calls down, so its biggest tests are shallower. */
+export const testsFor = (p: Problem, lang: Lang) => (lang === 'python2' ? p.tests(PY2_DEPTH) : p.tests())
+const PY2_DEPTH = 150
+
+export function starter(p: Problem, lang: Lang): string {
   if (lang === 'python')
     return `class Solution:\n    def ${p.method.python}(self, ${p.params.map(([n, ty]) => `${n}: ${pyType(ty)}`).join(', ')}) -> ${pyType(p.returns)}:\n        `
+  if (lang === 'python2') // the same shape LeetCode gives you
+    return `class Solution(object):\n    def ${p.method.python}(self, ${p.params.map(([n]) => n).join(', ')}):\n        """\n${p.params.map(([n, ty]) => `        :type ${n}: ${pyType(ty)}\n`).join('')}        :rtype: ${pyType(p.returns)}\n        """\n        `
   return `public class Solution\n{\n    public ${p.returns} ${p.method.csharp}(${p.params.map(([n, ty]) => `${ty} ${n}`).join(', ')})\n    {\n        \n    }\n}`
+}
+
+export function solutionFor(p: Problem, lang: Lang): string {
+  if (lang !== 'python2') return p.solution[lang]
+  return p.solution.python2 ?? p.solution.python
+    .replace('class Solution:', 'class Solution(object):')
+    .replace(/(def \w+\(self, ).*\) -> .*:/, (_, start) => `${start}${p.params.map(([n]) => n).join(', ')}):`)
 }

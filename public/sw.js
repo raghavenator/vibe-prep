@@ -7,7 +7,7 @@ async function keep(cacheName, request, response) {
   if (!response.ok) return
   const cache = await caches.open(cacheName)
   await cache.put(request, response)
-  const rt = /\/rt\/(python|pyodide|csharp)-[^/]+\//.exec(request)
+  const rt = /\/rt\/(pypyjs|pyodide|csharp)-[^/]+\//.exec(request)
   if (rt) for (const old of await cache.keys()) if (old.url.includes(`/rt/${rt[1]}-`) && !old.url.includes(rt[0])) await cache.delete(old)
 }
 self.addEventListener('fetch', (e) => {

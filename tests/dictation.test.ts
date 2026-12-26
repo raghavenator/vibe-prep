@@ -100,6 +100,14 @@ describe('python lines', () => {
   })
 })
 
+it('writes python 2 where it differs', () => {
+  expect(one('python2', 'print total new line')).toBe('print total\n')
+  expect(one('python2', 'for i in x range n new line')).toBe('for i in xrange(n):\n    ')
+  expect(one('python2', 'if left equals right new line')).toBe('if left == right:\n    ')
+  const s = starter(bySlug.get('invert-binary-tree')!, 'python2')
+  expect(say('python2', ['self dot inverttree root dot left'], s).slice(s.length)).toBe('self.invertTree(root.left)')
+})
+
 describe('c# lines', () => {
   it.each([
     ['int left equals zero new line', 'int left = 0;\n'],

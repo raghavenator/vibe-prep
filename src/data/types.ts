@@ -14,11 +14,13 @@ export interface Problem {
   method: { python: string; csharp: string }
   /** The first `shown` cases are the visible examples. */
   shown: number
-  tests: () => TestCase[]
+  /** `deep` sets how long the longest chain gets, where a natural solution recurses along it. */
+  tests: (deep?: number) => TestCase[]
   /** 'any' = outer order is free, 'groups' = order is free inside each group too. */
   order?: 'any' | 'groups'
   hints: string[]
   idea: string
   complexity: string
-  solution: { python: string; csharp: string }
+  /** Python 2 is derived from Python 3; give `python2` only where that isn't enough. */
+  solution: { python: string; python2?: string; csharp: string }
 }

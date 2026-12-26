@@ -1,6 +1,8 @@
 import runtimes from '../runtimes.json'
 
-export type Lang = 'python' | 'csharp'
+export type Lang = 'python' | 'python2' | 'csharp'
+export const LANGS: Record<Lang, string> = { python: 'Python 3', python2: 'Python 2', csharp: 'C#' }
+export const isPython = (lang: Lang) => lang !== 'csharp'
 export interface Job { code: string; method: string | null; params: string[]; returns: string; cases: unknown[][] }
 export interface CaseResult { value?: unknown; error?: string; log?: string; ms?: number }
 export interface CompileError { line: number; column: number; message: string }
@@ -29,6 +31,8 @@ class Engine {
     this.set({ state: 'loading' })
     const w = this.lang === 'python'
       ? new Worker(new URL('../workers/python.worker.ts', import.meta.url), { type: 'module' })
+      : this.lang === 'python2'
+      ? new Worker(new URL('../workers/python2.worker.ts', import.meta.url), { type: 'module' })
       : new Worker(new URL('../workers/csharp.worker.ts', import.meta.url), { type: 'module' })
     this.worker = w
     this.ready = new Promise<void>((resolve, reject) => {
@@ -48,7 +52,7 @@ class Engine {
       }
     })
     this.ready.catch(() => {})
-    w.postMessage({ base: new URL(`rt/${this.lang === 'python' ? runtimes.pyodide : runtimes.csharp}/`, document.baseURI).href })
+    w.postMessage({ base: new URL(`rt/${{ python: runtimes.pyodide, python2: runtimes.pypyjs, csharp: runtimes.csharp }[this.lang]}/`, document.baseURI).href })
     return this.ready
   }
 
@@ -78,11 +82,11 @@ class Engine {
         if (m.type === 'started') watch()
         else if (m.type === 'case') { cases.push(m.result); watch() }
         else if (m.type === 'done') finish({ cases, ...m.summary })
-        else if (m.type === 'crash') { restart(); finish({ cases, error: `Your code crashed the runtime (often very deep recursion). ${m.message}` }) }
+        else if (m.type === 'crash') { restart(); finish({ cases, error: this.lang === 'python2' && /call stack|recursion/i.test(m.message) ? 'Too much recursion. If a base case is missing, add it. If not, the Python 2 engine is at its limit (it can stop a few hundred calls deep): the same code may pass in Python 3, or use a loop with your own stack.' : `Your code crashed the runtime (often very deep recursion). ${m.message}` }) }
       }
       this.worker!.postMessage({ job })
     })
   }
 }
 
-export const engines: Record<Lang, Engine> = { python: new Engine('python'), csharp: new Engine('csharp') }
+export const engines: Record<Lang, Engine> = { python: new Engine('python'), python2: new Engine('python2'), csharp: new Engine('csharp') }

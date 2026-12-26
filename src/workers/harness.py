@@ -83,7 +83,7 @@ def release(made):
         for side in ("next", "left", "right"):
             if hasattr(node, side):
                 setattr(node, side, None)
-    made.clear()
+    del made[:]
 
 
 def explain(exc):

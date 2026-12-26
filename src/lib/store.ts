@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { problems } from '../data/problems'
 import { dayKey, type MuseSet, type SetProblem } from './muse'
-import type { Lang } from './runner'
+import { LANGS, type Lang } from './runner'
 
 export type Kind = 'block' | 'nit' | 'ask'
 export interface Comment { id: string; line: number; kind: Kind; text: string }
@@ -112,7 +112,7 @@ export function reportFor(s: State, day: string): string {
     out.push('\nLeetCode')
     set.problems.forEach((p, i) => {
       const solve = s.solves[p.slug]?.filter((x) => dayKey(new Date(x.at)) === day).at(-1)
-      out.push(`${i + 1}. ${p.title}: ${solve ? `solved in ${solve.lang === 'python' ? 'Python' : 'C#'}${solve.minutes ? `, ${solve.minutes} min` : ''}` : s.done[`${day}|p|${p.slug}`] ? 'done' : 'not done yet'}`)
+      out.push(`${i + 1}. ${p.title}: ${solve ? `solved in ${LANGS[solve.lang]}${solve.minutes ? `, ${solve.minutes} min` : ''}` : s.done[`${day}|p|${p.slug}`] ? 'done' : 'not done yet'}`)
     })
   }
   const comments = s.reviews[day]?.comments ?? []
