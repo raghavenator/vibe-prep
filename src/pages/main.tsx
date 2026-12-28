@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { bySlug, problems } from '../data/problems'
-import { dayKey, isEmptySet, parseMuse, type SetProblem } from '../lib/muse'
+import { dayKey, isEmptySet, issueCount, parseMuse, type SetProblem } from '../lib/muse'
 import { backup, dueIn, getState, parseDay, restore, rotation, saveSet, showDay, streak, today, update, useStore, type Rating } from '../lib/store'
 import { Village, WINDOWS } from '../ui/Village'
 import { Icon, DoneElsewhere, Rich } from '../ui/bits'
@@ -32,7 +32,7 @@ export function Today() {
   ]
   const left = items.filter((x) => !x).length
   const answered = set?.questions.filter((_, i) => s.done[`${day}|q|${i}`]).length ?? 0
-  const party = newYear()
+  const party = newYear(), issues = set?.review && (set.review.expected ?? issueCount(`${set.review.brief} ${set.review.outro}`))
   const village = Math.floor(Math.max(0, lit - 1) / WINDOWS) + 1
   return (
     <>
@@ -46,7 +46,7 @@ export function Today() {
         {!set && <section className="invite"><div><h2>Got today's message from Muse?</h2><p>Copy the whole thing and paste it in. The problems, code review and .NET questions sort themselves out.</p></div><button className="btn main" onClick={pasteFromClipboard}><Icon name="paste" /> Paste from Muse</button></section>}
         <section><h2>{set ? 'LeetCode' : 'LeetCode, while you wait'}</h2>
           {picks.map((p) => { const known = bySlug.get(p.slug); const k = `${day}|p|${p.slug}`; return <Task key={p.slug} away={[k]} href={problemLink(p)} done={!!s.done[`${day}|p|${p.slug}`]} title={p.title} sub={s.away?.[k] ? 'Done in LeetCode' : [p.fresh && 'New today', known ? `${known.difficulty}, ${known.topic.toLowerCase()}` : p.note ?? 'Scratch pad'].filter(Boolean).join(' · ')} /> })}</section>
-        {set?.review && <section><h2>Code review</h2><Task away={[`${day}|review`]} href={`#/review/${day}`} done={!!s.done[`${day}|review`]} title={set.review.title} sub={s.away?.[`${day}|review`] ? 'Done in Muse' : `${s.reviews[day]?.comments.length ?? 0}${set.review.expected ? ` of ${set.review.expected}` : ''} issues noted`} /></section>}
+        {set?.review && <section><h2>Code review</h2><Task away={[`${day}|review`]} href={`#/review/${day}`} done={!!s.done[`${day}|review`]} title={set.review.title} sub={s.away?.[`${day}|review`] ? 'Done in Muse' : `${s.reviews[day]?.comments.length ?? 0}${issues ? ` of ${issues}` : ''} issues noted`} /></section>}
         {!!set?.questions.length && <section><h2>.NET questions</h2><Task away={set.questions.map((_, i) => `${day}|q|${i}`)} href={`#/questions/${day}`} done={answered === set.questions.length} title={`${set.questions.length} questions`} sub={set.questions.every((_, i) => s.away?.[`${day}|q|${i}`]) ? 'Done in Muse' : answered ? `${answered} answered` : 'Say your answers out loud'} /></section>}
         <section><h2>Race yourself</h2><Task href="#/net/g/quiz/all" done={Object.keys(s.done).some((k) => k.startsWith(`${day}|net|`))} title="Ten .NET questions" sub={s.best['quiz:all'] ? `Beat ${s.best['quiz:all'].score.toLocaleString()}` : 'From your list of 99'} /></section>
         {set && <button className="post" onClick={pasteFromClipboard}><Mailbox /><span><b>Another message from Muse?</b><small>Swap today's set, or add one for another day.</small></span><span className="btn"><Icon name="paste" /> Paste it in</span></button>}

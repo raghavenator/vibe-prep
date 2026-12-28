@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
-import { matchProblem, parseMuse } from '../src/lib/muse'
+import { matchProblem, issueCount, parseMuse } from '../src/lib/muse'
 
 const sample = readFileSync('tests/muse.sample.txt', 'utf8')
 const today = new Date(2026, 11, 26, 9)
@@ -32,3 +32,10 @@ it.each([
   ['Top-K Frequent Elements', 'top-k-frequent-elements'], ['3Sum', 'pad-3sum'], ['Word Ladder (hard)', 'pad-word-ladder'],
 ])('matches %s', (raw, slug) => expect(matchProblem(raw).slug).toBe(slug))
 it('ignores ordinary text', () => expect(parseMuse('hey, how are you?', today)).toMatchObject({ problems: [], questions: [], review: undefined }))
+
+it('finds the number of issues however Muse words it', () => {
+  expect(issueCount('Book a room and cancel a booking. 7 issues in one list. Review it like an interview.')).toBe(7)
+  expect(issueCount('There are seven planted bugs')).toBe(7)
+  expect(issueCount('Call out the issues, 3 rooms, 20 things')).toBe(20)
+  expect(issueCount('Review it. What things would you ask?')).toBeUndefined()
+})

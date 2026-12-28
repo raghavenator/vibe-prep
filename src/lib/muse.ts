@@ -66,6 +66,13 @@ const CODE_START = /^\s*(using\s+[\w.]+;|namespace\s|public\s|internal\s|private
 const CODE_LINE = /[{};]\s*$|^\s*(\/\/|[{}]|\)|\.\w+\()/
 const NUMBERS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve']
 
+/** "7 issues in one list", "seven planted bugs" */
+export function issueCount(text: string): number | undefined {
+  const n = new RegExp(`\\b(\\d+|${NUMBERS.slice(1).join('|')})\\s+(?:[\\w-]+\\s+)?(?:issues|problems|bugs|things)\\b`, 'i').exec(text)?.[1].toLowerCase()
+  const count = n === undefined ? 0 : /^\d+$/.test(n) ? Number(n) : NUMBERS.indexOf(n)
+  return count > 0 && count < 50 ? count : undefined
+}
+
 function review(lines: string[]): SetReview | undefined {
   let from = lines.findIndex((l) => /^\s*```/.test(l))
   let to = -1
@@ -88,9 +95,8 @@ function review(lines: string[]): SetReview | undefined {
   if (!code && !intro.length) return
   const first = (intro[0] ?? 'Code review').replace(/^PR:\s*/i, '')
   const [title, ...more] = first.split(/\s+[—–]\s+/)
-  const n = /\b(\d+|[a-z]+)\s+(?:\w+\s+)?(?:issues|problems|bugs|things)\b/i.exec(outro)?.[1].toLowerCase()
-  const count = n === undefined ? NaN : /^\d+$/.test(n) ? Number(n) : NUMBERS.indexOf(n)
-  return { title, brief: [more.join(' — '), ...intro.slice(1)].filter(Boolean).join('\n'), code: code.replace(/^\n+|\s+$/g, ''), outro, expected: count > 0 ? count : undefined }
+  const brief = [more.join(' — '), ...intro.slice(1)].filter(Boolean).join('\n')
+  return { title, brief, code: code.replace(/^\n+|\s+$/g, ''), outro, expected: issueCount(`${outro} ${brief}`) }
 }
 
 export function parseMuse(message: string, today = new Date()): MuseSet {

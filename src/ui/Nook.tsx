@@ -37,13 +37,13 @@ export function Porch({ seed, lit, children }: { seed: string; lit: boolean; chi
   const id = useId(), n = [...seed].reduce((a, c) => a + c.charCodeAt(0), 0), wall = WALLS[n % WALLS.length], flip = n % 2 === 0
   return (
     <header className="porch">
-      <svg viewBox="0 0 640 200" preserveAspectRatio="xMaxYMax slice" role="img" aria-label={lit ? 'A house with its light on: you have solved this one' : 'A dark house, waiting for its light'}>
+      <svg viewBox="-1160 0 1800 200" preserveAspectRatio="xMaxYMax slice" role="img" aria-label={lit ? 'A house with its light on: you have solved this one' : 'A dark house, waiting for its light'}>
         <defs><linearGradient id={`${id}s`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#2a2140" /><stop offset="1" stopColor="#74465c" /></linearGradient>
           <radialGradient id={`${id}g`}><stop offset="0" stopColor="#ffc47a" stopOpacity=".5" /><stop offset="1" stopColor="#ffc47a" stopOpacity="0" /></radialGradient></defs>
-        <rect width="640" height="200" fill={`url(#${id}s)`} />
-        {Array.from({ length: 26 }, (_, i) => <circle key={i} cx={((i * 97 + n * 13) % 640)} cy={(i * 41) % 110} r={0.8 + (i % 3) * 0.5} fill="#ffeede" opacity=".6" />)}
+        <rect x="-1160" width="1800" height="200" fill={`url(#${id}s)`} />
+        {Array.from({ length: 70 }, (_, i) => <circle key={i} cx={((i * 97 + n * 13) % 1800) - 1160} cy={(i * 41) % 110} r={0.8 + (i % 3) * 0.5} fill="#ffeede" opacity=".6" />)}
         <path d="M604 22a20 20 0 1 1-24 24 18 18 0 0 0 24-24z" fill="#ffe6c4" />
-        <path d="M0 176c120-34 240-30 340-12s200-30 300-8v44H0z" fill="#3d2843" />
+        <path d="M-1160 170c140-40 260-20 400-6s240-34 380-18 220 40 380 30c120-34 240-30 340-12s200-30 300-8v44h-1800z" fill="#3d2843" />
         <g transform={flip ? 'translate(980 0) scale(-1 1)' : undefined}>
           {[[392, 172], [596, 170]].map(([x, y]) => <path key={x} d={`M${x} ${y - 62}l15 28h-8l14 26h-42l14-26h-8z`} fill="#2c1d33" />)}
           <path d="M524 58h15v36h-15z" fill="#34202f" />
@@ -52,7 +52,7 @@ export function Porch({ seed, lit, children }: { seed: string; lit: boolean; chi
           <path d="M480 180v-34a12 12 0 0 1 24 0v34z" fill="#2a1a28" /><circle cx="499" cy="164" r="1.800" fill="#ffc47a" />
         </g>
         {[450, 512].map((x) => <g key={x} className={lit ? 'lamp-on' : ''}>{lit && <circle cx={x + 9} cy="131" r="42" fill={`url(#${id}g)`} />}<rect x={x} y="120" width="19" height="23" rx="3" fill={lit ? '#ffcf8c' : '#24172a'} /><path d={`M${x + 9.5} 120v23M${x} 131h19`} stroke={lit ? '#a8653f' : '#4d3b49'} strokeWidth="1.600" /></g>)}
-        <path d="M0 190c200-16 420-10 640-6v16H0z" fill="#2d222c" />
+        <path d="M-1160 188c400-10 800 8 1160 2 200-16 420-10 640-6v16h-1800z" fill="#2d222c" />
       </svg>
       <div className="porch-text">{children}</div>
     </header>

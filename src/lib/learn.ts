@@ -1,3 +1,5 @@
+import { shuffle } from './shuffle'
+export { shuffle }
 import all from '../data/net.json'
 import { play } from '../data/netplay'
 import { dayKey } from './muse'
@@ -40,11 +42,6 @@ export function nextLevel(old: { lv: number; at: number } | undefined, right: bo
 }
 export const mark = (id: string, right: boolean) => update((s) => { s.learn[id] = nextLevel(s.learn[id], right) })
 
-export function shuffle<T>(list: T[]): T[] {
-  const a = [...list]
-  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] }
-  return a
-}
 /** What to practise: due first, then shaky, then new, then the well known. */
 export function pick(s: State, topic: string, n: number): Card[] {
   const rank = (c: Card) => { const x = s.learn[c.id]; return !x ? 2 : isDue(s, c.id) ? 0 : x.lv < KNOWN ? 1 : 3 }

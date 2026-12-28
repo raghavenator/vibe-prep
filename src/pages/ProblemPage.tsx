@@ -1,10 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { bySlug, solutionFor, starter, testsFor } from '../data/problems'
+import type { Cue } from '../data/chatter'
 import type { Problem } from '../data/types'
 import { matches } from '../lib/compare'
 import { engines, isPython, LANGS, type Lang, type RunResult } from '../lib/runner'
 import { recordSolve, setTable, today, update, useStore } from '../lib/store'
 import { Editor, type EditorHandle } from '../ui/Editor'
+import { Call, InterviewButton } from '../ui/Call'
 import { DoneElsewhere, Icon, Rich } from '../ui/bits'
 import { Cat, Hints, Lights, Porch, Tiles } from '../ui/Nook'
 import { Player } from '../viz/Player'
@@ -17,23 +19,6 @@ function useEngine(lang: Lang) {
   const e = engines[lang]
   useEffect(() => { void e.start().catch(() => {}) }, [e])
   return useSyncExternalStore(e.subscribe, e.getStatus)
-}
-
-const STAGES: [number, string, string][] = [
-  [3, 'Clarify', 'Repeat the question back. Ask about empty input, repeats and limits.'],
-  [6, 'Plan aloud', 'Say the slow way, then the better way, with its cost.'],
-  [18, 'Write it', 'Keep talking while you type.'],
-  [25, 'Test it', 'Walk one small example through your code, line by line.'],
-]
-function Timer({ onStart, startedAt }: { onStart: (at: number | null) => void; startedAt: number | null }) {
-  const [, tick] = useState(0)
-  useEffect(() => { if (startedAt) { const t = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(t) } }, [startedAt])
-  if (!startedAt) return <button className="ghost words" onClick={() => onStart(Date.now())}><Icon name="timer" /> Mock interview</button>
-  const s = Math.floor((Date.now() - startedAt) / 1000), stage = STAGES.find(([m]) => s < m * 60)
-  return (
-    <div className="timer"><button className="ghost words" onClick={() => onStart(null)} aria-label="Stop the timer"><Icon name="timer" /> {Math.floor(s / 60)}:{String(s % 60).padStart(2, '0')}</button>
-      <p><b>{stage?.[1] ?? 'Time is up'}</b> {stage?.[2] ?? 'Say what you would do next, then finish at your own pace.'}</p></div>
-  )
 }
 
 type Tab = 'problem' | 'picture' | 'solution' | 'code'
@@ -57,6 +42,8 @@ export function ProblemPage({ slug, title }: { slug: string; title?: string }) {
   const [busy, setBusy] = useState(false)
   const [report, setReport] = useState<Report | null>(null)
   const [startedAt, setStartedAt] = useState<number | null>(null)
+  const [call, setCall] = useState(false)
+  const [cue, setCue] = useState<{ type: Cue; n: number }>()
   const [own, setOwn] = useState<string[] | null>(null)
   const [won, setWon] = useState(false)
   const editor = useRef<EditorHandle>(null)
@@ -93,6 +80,8 @@ export function ProblemPage({ slug, title }: { slug: string; title?: string }) {
         recordSolve(slug, lang, startedAt ? Math.max(1, Math.round((Date.now() - startedAt) / 60000)) : undefined)
         setStartedAt(null); setWon(true)
       }
+      const fine = !result.error && !result.compileErrors && result.cases.every((r, i) => !r.error && (!('expected' in cases[i]) || matches(r.value, cases[i].expected, p?.order)))
+      setCue((c) => ({ type: passed ? 'pass' : fine ? 'ran' : 'fail', n: (c?.n ?? 0) + 1 }))
     } finally { running.current = false; setBusy(false) }
   }
   const latest = useRef(go)
@@ -101,13 +90,13 @@ export function ProblemPage({ slug, title }: { slug: string; title?: string }) {
   const name = p?.title ?? title ?? 'Scratch pad'
   const tabs: [Tab, string][] = p ? [['problem', 'Puzzle'], ['picture', 'Watch it'], ['solution', 'Answer'], ['code', 'My code']] : [['problem', 'Puzzle'], ['code', 'My code']]
   return (
-    <div className="work" data-tab={tab}>
+    <Call on={call} kind="problem" title={name} cue={cue} onLeave={() => { setCall(false); setStartedAt(null) }}><div className="work" data-tab={tab}>
       <section className="left">
         <Porch seed={slug} lit={!!s.solves[slug]?.length || !!s.done[doneKey]}><h1>{name}</h1>{p && <p>{p.difficulty}, {p.topic.replace(/^[A-Z](?=[a-z])/, (x) => x.toLowerCase())}</p>}</Porch>
         <div className="tabs" role="tablist">{tabs.map(([id, label]) => <button key={id} role="tab" aria-selected={tab === id} className={id === 'code' ? 'phone' : ''} onClick={() => setTab(id)}>{label}</button>)}</div>
         <div className="scroll">
           {(tab === 'problem' || tab === 'code') && <>
-            <div className="row"><Timer startedAt={startedAt} onStart={setStartedAt} />{s.away?.[doneKey] && <span>Done in LeetCode.</span>}<DoneElsewhere keys={[doneKey]} what={name} /></div>
+            <div className="row">{!call && <InterviewButton onClick={() => { setCall(true); setStartedAt(Date.now()) }} />}{s.away?.[doneKey] && <span>Done in LeetCode.</span>}<DoneElsewhere keys={[doneKey]} what={name} /></div>
             {p ? <>
               {p.ask.split('\n\n').map((x, i) => <p key={i}><Rich text={x} /></p>)}
               {tests.slice(0, p.shown).map((c, i) => <div className="example" key={i}>
@@ -141,7 +130,7 @@ export function ProblemPage({ slug, title }: { slug: string; title?: string }) {
           {p && <button className="btn main" disabled={busy} title="Ctrl + Shift + Enter" onClick={() => go('submit')}>Hand it in</button>}
         </div>
       </section>
-    </div>
+    </div></Call>
   )
 }
 const LEETCODE: Record<string, string> = { 'two-sum-ii': 'two-sum-ii-input-array-is-sorted' }

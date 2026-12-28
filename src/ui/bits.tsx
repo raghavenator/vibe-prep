@@ -10,7 +10,7 @@ const PATHS: Record<string, string> = {
   chart: 'M5 20V11m7 9V5m7 15v-6',
   check: 'm5 12.5 4.5 4.5L19 7.5', play: 'M8 5.5v13l10-6.5z', pause: 'M8 5v14M16 5v14', next: 'm9 5 7 7-7 7', prev: 'm15 5-7 7 7 7',
   undo: 'M8 5 4 9l4 4M4 9h10a5 5 0 0 1 0 10h-3', paste: 'M9 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-3M9 4h6v3H9z',
-  copy: 'M9 9h10v11H9zM5 15V4h10', timer: 'M12 8v5l3 2M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM10 2h4', sound: 'M5 10v4h3l5 4V6l-5 4zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11', help: 'M12 17v.01M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.7v.5M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z', close: 'M6 6l12 12M18 6 6 18', out: 'M14 5h5v5M19 5l-8 8M17 14v5H5V7h5',
+  copy: 'M9 9h10v11H9zM5 15V4h10', timer: 'M12 8v5l3 2M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM10 2h4', sound: 'M5 10v4h3l5 4V6l-5 4zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11', help: 'M12 17v.01M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.7v.5M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z', video: 'M4 7h10v10H4zM14 10.5l6-3.5v10l-6-3.5', close: 'M6 6l12 12M18 6 6 18', out: 'M14 5h5v5M19 5l-8 8M17 14v5H5V7h5',
 }
 export const Icon = ({ name, size = 20 }: { name: string; size?: number }) => (
   <svg className="icon" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true"><path d={PATHS[name]} /></svg>
