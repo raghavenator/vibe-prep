@@ -29,7 +29,7 @@ import { setTable, markAway, merge, reportFor, type State } from '../src/lib/sto
 import { existsSync } from 'node:fs'
 import { clipName, sayable, sentences } from '../src/lib/say'
 
-const blank = (): State => ({ v: 1, sets: {}, done: {}, solves: {}, code: {}, reviews: {}, answers: {}, feedback: {}, learn: {}, best: {}, settings: { lang: 'python' } })
+const blank = (): State => ({ v: 1, sets: {}, done: {}, solves: {}, code: {}, reviews: {}, answers: {}, feedback: {}, learn: {}, best: {}, trials: {}, settings: { lang: 'python' } })
 describe('learning', () => {
   const day = 864e5, t0 = new Date(2026, 11, 26, 12).getTime()
   it('lights a window after three right answers, then climbs once a day', () => {

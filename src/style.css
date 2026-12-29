@@ -378,3 +378,41 @@ body:has(.call) { overflow: hidden; }
 .omar .nod, .omar .eyes { animation-delay: -1.200s; } .grace .nod, .grace .eyes { animation-delay: -3.300s; } .leo .nod, .leo .eyes { animation-delay: -5.400s; } .amara .nod, .amara .eyes { animation-delay: -7.900s; }
 .fire { transform-origin: 200px 146px; animation: flicker 1.900s ease-in-out infinite alternate; } @keyframes flicker { 0% { transform: scaleY(.93); } 40% { transform: scaleY(1.040) skewX(2deg); } 70% { transform: scaleY(.97) skewX(-2deg); } 100% { transform: scaleY(1.060); } }
 .fish { animation: swim 9s ease-in-out infinite alternate; } .fish.two { animation-duration: 12s; animation-delay: -5s; } @keyframes swim { from { transform: translateX(-10px); } to { transform: translateX(8px); } }
+
+/* ---- time trials ---- */
+.trialrow { display: flex; flex-wrap: wrap; align-items: center; gap: 0 24px; margin-top: -20px; }
+.work.gated { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); overflow-y: auto; padding: 16px; }
+.gate { place-self: center; width: min(640px, 100%); border-radius: 26px; overflow: hidden; background: var(--panel); } .screen .gate .porch { display: block; }
+.gate-body { padding: 22px 26px 28px; display: grid; gap: 12px; } .gate-body .row { margin-top: 6px; }
+.gate-time { font: 700 clamp(52px, 9vw, 76px)/1 var(--title); color: var(--lamp); }
+.work.racing { grid-template-rows: auto minmax(0, 1fr); } .racing .porch { display: none; } .racing .left .tabs { padding-top: 14px; }
+.racebar { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px 16px; background: #4b3c63; border-radius: 20px; padding: 6px 10px 6px 20px; }
+.racebar > b { font: 700 34px/1 var(--title); font-variant-numeric: tabular-nums; min-width: 86px; } .racebar > p { font-weight: 700; min-width: 128px; font-variant-numeric: tabular-nums; } .racebar .btn { background: #ffffff24; } .racebar .ghost { color: var(--ink); }
+.track { flex: 1; min-width: 0; position: relative; height: 44px; margin: 0 36px 0 24px; } .track::before, .track > i { content: ''; position: absolute; left: 0; bottom: 5px; height: 6px; border-radius: 3px; background: #2e2440; width: 100%; } .track > i { background: var(--lamp); transition: width .25s linear; }
+.track > span { position: absolute; bottom: 7px; transform: translateX(-50%); transition: left .25s linear; line-height: 0; z-index: 1; } .track > svg { position: absolute; right: -34px; bottom: 4px; }
+.raced { display: grid; gap: 8px; justify-items: start; } .raced .gate-time { font-size: 52px; }
+@media (max-width: 860px) {
+  .work.gated { padding: 12px; } .work.gated .gate { place-self: start center; } .gate-body { padding: 18px 18px 22px; }
+  .work.racing { grid-template-rows: auto auto minmax(0, 1fr); } .work.racing:not([data-tab=code]) { grid-template-rows: auto minmax(0, 1fr); }
+  .racebar { border-radius: 0; padding: 4px 6px 4px 14px; gap: 8px; } .racebar > b { font-size: 26px; min-width: 62px; } .racebar > p { font-size: 14px; min-width: 0; line-height: 1.2; flex: 1; } .racebar .btn { padding-inline: 12px; } .racebar .btn span, .track { display: none; }
+}
+.plothead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; } .plothead select { max-width: 100%; }
+.tplot { position: relative; background: var(--panel); border-radius: 18px; padding: 0; touch-action: pan-y; } .tplot svg { display: block; }
+.tplot text { fill: var(--soft); font-size: 14px; font-variant-numeric: tabular-nums; } .tplot path { fill: none; }
+.tplot .grid { stroke: #45364280; stroke: #453642; } .tplot .goal { stroke: var(--soft); stroke-width: 1.500; stroke-dasharray: 6 4; } .tplot .hair { stroke: #8d7583; }
+.tplot .dotline { stroke: #d08a3c; stroke-width: 2; stroke-linejoin: round; } .tplot .trend { stroke: #6f86e0; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.tplot circle { fill: #d08a3c; stroke: var(--panel); stroke-width: 2; } .tplot .best { r: 8px; } .tplot .at { stroke: var(--ink); }
+.tip { position: absolute; top: 10px; background: #150f17; border-radius: 12px; padding: 8px 14px; display: grid; font-size: 14px; line-height: 1.45; pointer-events: none; max-width: 230px; z-index: 2; } .tip b { font-size: 17px; } .tip span { color: var(--soft); }
+.key { display: flex; flex-wrap: wrap; gap: 4px 20px; } .key span { display: inline-flex; align-items: center; gap: 8px; }
+.dot { width: 12px; height: 12px; border-radius: 50%; background: #d08a3c; flex: none; } .dot.first { background: #6f86e0; } .key .line { width: 20px; height: 2px; background: #6f86e0; }
+.bells { display: grid; background: var(--panel); border-radius: 18px; padding: 8px; }
+.bells > * { display: grid; grid-template-columns: minmax(120px, 220px) minmax(0, 1fr) 62px 104px; align-items: center; gap: 4px 16px; text-align: left; padding: 6px 12px; min-height: 44px; border-radius: 12px; font: inherit; color: inherit; } .bells button:hover { background: var(--raise); }
+.bells b { text-align: right; font-variant-numeric: tabular-nums; } .bells small { color: var(--soft); font-size: 14px; }
+.bell { position: relative; height: 16px; margin: 0 8px; } .bell .dot { position: absolute; top: 2px; margin-left: -6px; box-shadow: 0 0 0 2px var(--panel); } .rod { position: absolute; top: 7px; height: 2px; background: #7d6674; } .beam { display: block; height: 16px; border-radius: 0 4px 4px 0; background: #d08a3c; }
+.alltimes summary { font: 650 22px/1.3 var(--title); cursor: pointer; min-height: 44px; display: flex; align-items: center; } .alltimes summary::before { content: '\203A'; margin-right: 10px; color: var(--lamp); transition: transform .15s; } .alltimes[open] summary::before { transform: rotate(90deg); }
+.tablewrap { overflow-x: auto; background: var(--panel); border-radius: 18px; padding: 6px 10px; } .alltimes table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; } .alltimes th { text-align: left; color: var(--soft); font-weight: 600; } .alltimes th, .alltimes td { padding: 6px 12px 6px 6px; white-space: nowrap; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (max-width: 620px) { .trialrow { margin-top: -16px; } .bells > * { grid-template-columns: minmax(0, 1fr) auto auto; } .bell { grid-area: 2 / 1 / 3 / 4; } .bells > * > span:first-child { font-weight: 700; } .times .figures dd { font-size: 36px; } }
+.tplot text { text-anchor: start; font-weight: 600; } .tplot text.end { text-anchor: end; } .tplot text.mid { text-anchor: middle; }
+.switch input { min-height: 0; padding: 0; border: 0; }
+.racing .elsewhere { display: none; }

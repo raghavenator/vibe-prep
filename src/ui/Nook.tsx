@@ -21,12 +21,12 @@ export function Cat({ mood, size = 112 }: { mood: 'asleep' | 'awake' | 'happy'; 
   )
 }
 
-export function Hints({ list }: { list: string[] }) {
+export function Hints({ list, onHint }: { list: string[]; onHint?: () => void }) {
   const [n, set] = useState(0)
   return (
     <div className="hints"><Cat mood={n ? 'awake' : 'asleep'} />
       <div>{list.slice(0, n).map((h, i) => <p key={i}>{h}</p>)}
-        {n < list.length ? <button className="btn" onClick={() => set(n + 1)}>{n ? 'Ask the cat again' : 'Wake the cat for a hint'}</button> : <small>That's everything the cat knows.</small>}</div>
+        {n < list.length ? <button className="btn" onClick={() => { set(n + 1); onHint?.() }}>{n ? 'Ask the cat again' : 'Wake the cat for a hint'}</button> : <small>That's everything the cat knows.</small>}</div>
     </div>
   )
 }

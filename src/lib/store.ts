@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { problems } from '../data/problems'
 import { dayKey, type MuseSet, type SetProblem } from './muse'
 import { LANGS, type Lang } from './runner'
+import { elapsed, type Race, type Trials } from './trials'
 
 export type Kind = 'block' | 'nit' | 'ask'
 export interface Comment { id: string; line: number; kind: Kind; text: string }
@@ -25,11 +26,14 @@ export interface State {
   learn: Record<string, { lv: number; at: number }>
   /** Best run of each game, with its score as it went along, so you can race it. */
   best: Record<string, Best>
-  settings: { lang: Lang; voice?: string; device?: boolean; rate?: number; /** Off: keep showing old code on solved problems. */ fresh?: boolean }
+  settings: { lang: Lang; voice?: string; device?: boolean; rate?: number; /** Off: keep showing old code on solved problems. */ fresh?: boolean; /** Problems start with a clock. */ trial?: boolean }
+  /** Finished time trials for each problem. */
+  trials: Trials
+  race?: Race
 }
 export interface Best { score: number; at: number; trail: number[]; runs: { at: number; score: number }[] }
 const KEY = 'vibe-prep'
-const empty = (): State => ({ v: 1, sets: {}, done: {}, solves: {}, code: {}, reviews: {}, answers: {}, feedback: {}, learn: {}, best: {}, settings: { lang: 'python' } })
+const empty = (): State => ({ v: 1, sets: {}, done: {}, solves: {}, code: {}, reviews: {}, answers: {}, feedback: {}, learn: {}, best: {}, trials: {}, settings: { lang: 'python' } })
 
 function read(): State {
   try { return { ...empty(), ...JSON.parse(localStorage.getItem(KEY) ?? '{}') } } catch { return empty() }
@@ -109,6 +113,7 @@ export function recordSolve(slug: string, lang: Lang, minutes?: number) {
 }
 /** Opening a problem: puts solved code aside, or brings it back if that is switched off. Newer unsolved work is never moved. */
 export function setTable(s: State, slug: string, lang: Lang) {
+  if (s.race?.slug === slug) return // mid-trial: the code on the table is the one being raced
   const key = `${slug}|${lang}`, code = s.code[key], past = (s.past ??= {})
   if (s.settings.fresh === false) {
     if (!code && past[key]) { s.code[key] = past[key]; delete past[key] }
@@ -118,6 +123,24 @@ export function setTable(s: State, slug: string, lang: Lang) {
   const solved = Math.max(0, ...(s.solves[slug] ?? []).filter((x) => x.lang === lang && !x.away).map((x) => x.at))
   if (code && solved && code.at <= solved + 6e5) { past[key] = code; delete s.code[key] }
 }
+// ---- time trials ----
+/** Clears the table and starts the clock. Whatever was written is put aside with any older code. */
+export function beginRace(s: State, slug: string, lang: Lang, now = Date.now()) {
+  const key = `${slug}|${lang}`, code = s.code[key], past = (s.past ??= {})
+  if (code?.text.trim()) past[key] = { text: past[key] && past[key].text !== code.text ? `${code.text.trimEnd()}\n\n\n${past[key].text}` : code.text, at: now }
+  delete s.code[key]
+  s.race = { slug, lang, at: now, from: now, spent: 0, tries: 0, hints: 0 }
+}
+export const startRace = (slug: string, lang: Lang) => update((s) => beginRace(s, slug, lang))
+export function pauseRace(slug: string) {
+  if (state.race?.slug !== slug || state.race.from === null) return
+  update((s) => { s.race!.spent = elapsed(s.race!); s.race!.from = null })
+}
+export const resumeRace = (slug: string) => update((s) => { if (s.race?.slug === slug && s.race.from === null) { s.race.from = Date.now(); s.settings.lang = s.race.lang } })
+export const dropRace = () => update((s) => { const r = s.race; delete s.race; if (r) setTable(s, r.slug, r.lang) })
+export const bumpRace = (slug: string, what: 'tries' | 'hints') => { if (state.race?.slug === slug) update((s) => { s.race![what]++ }) }
+export const removeTrial = (slug: string, at: number) => update((s) => { s.trials[slug] = (s.trials[slug] ?? []).filter((t) => t.at !== at); if (!s.trials[slug].length) delete s.trials[slug] })
+
 export function saveSet(set: MuseSet, raw: string) {
   update((s) => { s.sets[set.date] = { ...set, raw, at: Date.now() } })
 }
@@ -140,9 +163,12 @@ export function merge(a: State, b: State): State {
     for (const [k, v] of Object.entries(y)) if (!out[k] || v.at > out[k].at) out[k] = v
     return out
   }
-  const solves = { ...a.solves }
-  for (const [k, list] of Object.entries(b.solves ?? {})) solves[k] = [...new Map([...(solves[k] ?? []), ...list].map((x) => [x.at, x])).values()].sort((x, y) => x.at - y.at)
-  return { ...a, done: { ...b.done, ...a.done }, away: { ...b.away, ...a.away }, solves, sets: newer(a.sets, b.sets), code: newer(a.code, b.code), past: newer(a.past ?? {}, b.past), reviews: newer(a.reviews, b.reviews), answers: newer(a.answers, b.answers), feedback: newer(a.feedback, b.feedback), learn: newer(a.learn, b.learn), best: mergeBest(a.best, b.best) }
+  const together = <T extends { at: number }>(x: Record<string, T[]>, y: Record<string, T[]> = {}) => {
+    const out = { ...x }
+    for (const [k, list] of Object.entries(y)) out[k] = [...new Map([...(out[k] ?? []), ...list].map((v) => [v.at, v])).values()].sort((p, q) => p.at - q.at)
+    return out
+  }
+  return { ...a, done: { ...b.done, ...a.done }, away: { ...b.away, ...a.away }, solves: together(a.solves, b.solves), trials: together(a.trials, b.trials), sets: newer(a.sets, b.sets), code: newer(a.code, b.code), past: newer(a.past ?? {}, b.past), reviews: newer(a.reviews, b.reviews), answers: newer(a.answers, b.answers), feedback: newer(a.feedback, b.feedback), learn: newer(a.learn, b.learn), best: mergeBest(a.best, b.best) }
 }
 export function restore(text: string) {
   const other = JSON.parse(text)

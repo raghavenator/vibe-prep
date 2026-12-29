@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { bySlug, problems } from '../data/problems'
 import { dayKey, isEmptySet, issueCount, parseMuse, type SetProblem } from '../lib/muse'
 import { backup, dueIn, getState, parseDay, restore, rotation, saveSet, showDay, streak, today, update, useStore, type Rating } from '../lib/store'
+import { bestOf, clock } from '../lib/trials'
 import { Village, WINDOWS } from '../ui/Village'
 import { Icon, DoneElsewhere, Rich } from '../ui/bits'
 import { Mailbox } from '../ui/Nook'
@@ -98,8 +99,9 @@ export function Library() {
       <header><h1>Problems</h1><p>{solved} of {problems.length} solved. Solved ones come back after 2, 5, 12 and 30 days.</p></header>
       <div className="row"><input id="find" type="search" placeholder="Search by name or topic" aria-label="Search problems" value={find} onChange={(e) => setFind(e.target.value)} /><button className="btn" onClick={lucky}>Pick one for me</button></div>
       <label className="switch"><input id="fresh" type="checkbox" role="switch" checked={s.settings.fresh !== false} onChange={(e) => update((x) => { x.settings.fresh = e.target.checked })} /> Hide my old code on problems I've solved</label>
+      <div className="trialrow"><label className="switch"><input id="trial" type="checkbox" role="switch" checked={!!s.settings.trial} onChange={(e) => update((x) => { x.settings.trial = e.target.checked })} /> Time trials: race the clock on every problem</label><a className="link" href="#/times"><Icon name="chart" size={18} /> See your times</a></div>
       {topics.map((topic) => { const list = problems.filter((p) => p.topic === topic && (hit(p.title) || hit(topic))); return list.length > 0 && (
-        <section key={topic}><h2>{topic}</h2>{list.map((p) => { const d = dueIn(s, p.slug); return <Task key={p.slug} href={`#/p/${p.slug}`} done={d !== null && d > 0} title={p.title} sub={[p.difficulty, d === null ? '' : d <= 0 ? 'due for another go' : `back in ${d} day${d === 1 ? '' : 's'}`].filter(Boolean).join(' · ')} /> })}</section>) })}
+        <section key={topic}><h2>{topic}</h2>{list.map((p) => { const d = dueIn(s, p.slug); return <Task key={p.slug} href={`#/p/${p.slug}`} done={d !== null && d > 0} title={p.title} sub={[p.difficulty, d === null ? '' : d <= 0 ? 'due for another go' : `back in ${d} day${d === 1 ? '' : 's'}`, s.trials[p.slug]?.length ? `best time ${clock(bestOf(s.trials[p.slug])!)}` : ''].filter(Boolean).join(' · ')} /> })}</section>) })}
     </main>
   )
 }
@@ -141,6 +143,7 @@ export function Progress() {
       <header><h1>Progress</h1></header>
       <dl className="figures"><div><dt>{streak(s) === 1 ? 'day' : 'days'} in a row</dt><dd>{streak(s)}</dd></div><div><dt>problems solved</dt><dd>{Object.keys(s.solves).length}</dd></div><div><dt>solves, repeats included</dt><dd>{solves.length}</dd></div><div><dt>reviews done</dt><dd>{Object.keys(s.done).filter((k) => k.endsWith('|review')).length}</dd></div><div><dt>.NET answers</dt><dd>{Object.keys(s.done).filter((k) => k.includes('|q|')).length}</dd></div></dl>
       <section><h2>{sofar > 16 ? 'Last 16 weeks' : !counts.size ? 'Starting today' : first === today() ? 'Started today' : `Since ${showDay(first, { day: 'numeric', month: 'long' })}`}</h2><div className="heat">{days.map((d) => { const n = counts.get(d) ?? 0; return <i key={d} title={`${showDay(d, { day: 'numeric', month: 'short' })}: ${n} finished`} className={d > today() ? 'later' : n > 5 ? 'l3' : n > 2 ? 'l2' : n ? 'l1' : ''} /> })}</div></section>
+      {Object.keys(s.trials).length > 0 && <section><h2>Time trials</h2><a className="btn" href="#/times"><Icon name="timer" /> See your times and graphs</a></section>}
       {past.length > 0 && <section><h2>Past sets</h2>{past.map((x) => <div className="past" key={x.date}><b>{showDay(x.date, { weekday: 'short', day: 'numeric', month: 'short' })}</b><span>{x.problems.map((p) => <a key={p.slug} href={problemLink(p)}>{p.title}</a>)}{x.review && <a href={`#/review/${x.date}`}>Code review</a>}{x.questions.length > 0 && <a href={`#/questions/${x.date}`}>.NET questions</a>}</span></div>)}</section>}
       <section><h2>Move between phone and computer</h2><p>Your work is saved in this browser only. To carry it over, save a backup here and open it on the other device. Both sides are combined, so nothing is lost.</p>
         <div className="row"><button className="btn" onClick={save}>Save a backup</button><button className="btn" onClick={() => file.current!.click()}>Open a backup</button><input ref={file} type="file" accept="application/json,.json" hidden onChange={(e) => { void load(e.target.files?.[0]); e.target.value = '' }} /></div>{msg && <p role="status">{msg}</p>}</section>
