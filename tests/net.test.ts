@@ -112,3 +112,11 @@ it('dresses up for New Year week only, and counts down', () => {
   expect(newYear(new Date(2027, 0, 1))).toEqual({ year: 2027, days: 0 })
   expect(newYear(new Date(2027, 0, 6))).toBeNull()
 })
+
+import { january } from '../src/ui/January'
+it('holds the January games from the 1st to the 31st, and not a minute before', () => {
+  expect(january(new Date(2026, 11, 31, 23, 59, 59))).toBeNull()
+  expect(january(new Date(2027, 0, 1))).toEqual({ day: 1 })
+  expect(january(new Date(2027, 0, 31, 23, 59))).toEqual({ day: 31 })
+  expect(january(new Date(2027, 1, 1))).toBeNull()
+})

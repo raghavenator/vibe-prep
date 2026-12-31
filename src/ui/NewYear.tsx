@@ -10,8 +10,8 @@ const BURSTS: [x: number, y: number, r: number, colour: string, delay: number][]
   [1010, 92, 46, '#ffc47a', 0], [150, 104, 42, '#f0a3a3', 2.3], [500, 206, 30, '#b3c0f0', 4.1], [1120, 168, 30, '#b9d6a3', 5.4], [-190, 120, 44, '#ffc47a', 3.2], [1390, 96, 44, '#f0a3a3', 1.4],
 ]
 /** Quiet fireworks, behind the roofs. */
-export const Fireworks = () => <g className="fireworks" fill="none" strokeWidth="2.4" strokeLinecap="round">
-  {BURSTS.map(([x, y, r, c, delay]) => <g key={x} transform={`translate(${x} ${y})`}><g className="burst" stroke={c} style={{ animationDelay: `${delay}s` }}>
+export const Fireworks = ({ skip }: { skip?: number }) => <g className="fireworks" fill="none" strokeWidth="2.4" strokeLinecap="round">
+  {BURSTS.filter(([x]) => x !== skip).map(([x, y, r, c, delay]) => <g key={x} transform={`translate(${x} ${y})`}><g className="burst" stroke={c} style={{ animationDelay: `${delay}s` }}>
     {Array.from({ length: 14 }, (_, i) => { const a = (i / 14) * Math.PI * 2, from = i % 2 ? 0.45 : 0.6, to = i % 2 ? 0.75 : 1; return <path key={i} d={`M${(Math.cos(a) * r * from).toFixed(1)} ${(Math.sin(a) * r * from).toFixed(1)}L${(Math.cos(a) * r * to).toFixed(1)} ${(Math.sin(a) * r * to).toFixed(1)}`} /> })}
   </g></g>)}
 </g>

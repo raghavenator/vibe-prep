@@ -12,7 +12,7 @@ A cozy, dark place for daily interview practice, on a computer or a phone.
 - **Python 3, Python 2 and C#** run inside the browser (Pyodide, PyPy.js 2.7, and Roslyn on .NET WebAssembly). Python 2 can only recurse a few hundred calls deep, so its largest tests are shallower. There is no server.
 - **Talk code.** Say "for i in range length of nums, new line" and it lands indented. The rules are in `src/lib/dictation.ts`.
 - **Daily set from Muse.** Paste the whole message; the problems, code review and .NET questions sort themselves out. When you're done, copy your answers back as one message.
-- **A village** where every finished piece of work lights a window. Solved problems come back after 2, 5, 12 and 30 days.
+- **A village** where every finished piece of work lights a window. Solved problems come back after 2, 5, 12 and 30 days. It dresses up for New Year week, and hosts the Go Hard January games all January.
 
 Your work is saved in your browser only. Progress has a backup that combines two devices.
 

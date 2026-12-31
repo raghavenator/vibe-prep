@@ -6,6 +6,7 @@ import { bestOf, clock } from '../lib/trials'
 import { Village, WINDOWS } from '../ui/Village'
 import { Icon, DoneElsewhere, Rich } from '../ui/bits'
 import { Mailbox } from '../ui/Nook'
+import { january } from '../ui/January'
 import { newYear } from '../ui/NewYear'
 import { RATINGS } from './daily'
 
@@ -33,15 +34,16 @@ export function Today() {
   ]
   const left = items.filter((x) => !x).length
   const answered = set?.questions.filter((_, i) => s.done[`${day}|q|${i}`]).length ?? 0
-  const party = newYear(), issues = set?.review && (set.review.expected ?? issueCount(`${set.review.brief} ${set.review.outro}`))
+  const party = newYear(), games = january(), issues = set?.review && (set.review.expected ?? issueCount(`${set.review.brief} ${set.review.outro}`))
   const village = Math.floor(Math.max(0, lit - 1) / WINDOWS) + 1
   return (
     <>
-      <div className="hero"><Village lit={lit} smoke={run > 0} />
+      <div className="hero"><Village lit={lit} smoke={run > 0} left={[items.length - left, left]} />
         <div className="sign"><h1>{left ? showDay(day) : 'All done for today'}</h1>
           <p>{lit === 0 ? 'Every problem, review and answer you finish lights a window. The village is waiting.' : left ? `${left} window${left === 1 ? '' : 's'} left to light today.` : 'Every window for today is lit. Go and rest.'}{run > 1 ? ` ${run} days in a row.` : ''}</p>
           {lit > 0 && <small>{((lit - 1) % WINDOWS) + 1} of {WINDOWS} lit{village > 1 ? ` in village ${village}` : ''}</small>}
-          {party && <p className="newyear">{party.days ? `${party.days} day${party.days === 1 ? '' : 's'} until ${party.year}` : `Happy New Year ${party.year}!`}</p>}</div>
+          {party && <p className="newyear">{party.days ? `${party.days} day${party.days === 1 ? '' : 's'} until ${party.year}` : `Happy New Year ${party.year}!`}</p>}
+          {games && !party && <p className="newyear">Tournament day {games.day} of 31</p>}</div>
       </div>
       <main className="page today">
         {!set && <section className="invite"><div><h2>Got today's message from Muse?</h2><p>Copy the whole thing and paste it in. The problems, code review and .NET questions sort themselves out.</p></div><button className="btn main" onClick={pasteFromClipboard}><Icon name="paste" /> Paste from Muse</button></section>}

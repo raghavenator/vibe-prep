@@ -4,7 +4,7 @@ import '@fontsource-variable/nunito'
 import { lazy, StrictMode, Suspense, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { play, type Sound } from './lib/ambient'
-import { storageFailed, useStore } from './lib/store'
+import { storageFailed, today, useStore } from './lib/store'
 import { QuestionsPage, ReviewPage } from './pages/daily'
 import { Bank, ImportPage, Library, Progress, Today, usePasteToImport } from './pages/main'
 import { ProblemPage } from './pages/ProblemPage'
@@ -31,6 +31,9 @@ function App() {
   const [hash, setHash] = useState(location.hash)
   const [sound, setSound] = useState<Sound>('off')
   useStore()
+  // A tab left open overnight turns to the new day by itself.
+  const [, setDay] = useState(today)
+  useEffect(() => { const t = setInterval(() => setDay(today()), 15000); return () => clearInterval(t) }, [])
   useEffect(() => { const on = () => { setHash(location.hash); scrollTo(0, 0) }; addEventListener('hashchange', on); return () => removeEventListener('hashchange', on) }, [])
   const path = hash.replace(/^#\/?/, ''), [page = '', a = '', b = ''] = path.split('/')
   usePasteToImport(page === '')
